@@ -83,12 +83,20 @@ class QueryBuilderController extends Controller
             return response()->json(['errors' => $validated->errors()], 422);
         }
 
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = (int) $request->input('per_page', $this->service->getDefaultPerPage());
+
         try {
-            $rows = $this->service->execute($request->input('query'));
+            $result = $this->service->execute($request->input('query'), $page, $perPage);
+
+            $lastPage = max(1, (int) ceil($result['total'] / max(1, $perPage)));
 
             return response()->json([
-                'data'  => $rows,
-                'count' => count($rows),
+                'data'      => $result['rows'],
+                'total'     => $result['total'],
+                'page'      => $page,
+                'per_page'  => $perPage,
+                'last_page' => $lastPage,
             ]);
         } catch (\InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
@@ -110,19 +118,25 @@ class QueryBuilderController extends Controller
             return response()->json(['errors' => $validated->errors()], 422);
         }
 
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = (int) $request->input('per_page', $this->service->getDefaultPerPage());
+
         try {
-            $rows = $this->service->execute($request->input('query'));
+            /** @var array{rows: array, total: int} $rows */
+            $rows = $this->service->execute($request->input('query'), $page, $perPage);
         } catch (\InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
             return response()->json(['message' => 'خطا در اجرای کوئری.'], 500);
         }
 
-        if (empty($rows)) {
+        if (empty($rows) || $rows['total'] === 0) {
             return response()->json(['message' => 'داده‌ای برای خروجی وجود ندارد.'], 422);
         }
 
-        return $this->buildExcelResponse($rows);
+
+
+        return $this->buildExcelResponse($rows['rows']);
     }
 
     // -------------------------------------------------------------------------

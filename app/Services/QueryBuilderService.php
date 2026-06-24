@@ -70,6 +70,11 @@ class QueryBuilderService
         ];
     }
 
+    public function getDefaultPerPage(): int
+    {
+        return $this->config['max_result_rows'] ?? 100;
+    }
+
     public function save(array $dsl, int $userId): Query
     {
         $this->validate($dsl);
@@ -106,19 +111,105 @@ class QueryBuilderService
      * DSL را اعتبارسنجی و اجرا می‌کند
      *
      * @throws \InvalidArgumentException در صورت خطا در ورودی
+     * @return array{rows: array, total: int}
      */
-    public function execute(array $dsl): array
+    public function execute(array $dsl, int $page = 1, int $perPage = null): array
     {
         $this->validate($dsl);
 
-        [$sql, $bindings] = $this->buildSql($dsl);
+        $perPage = $perPage ?: min(50, $this->config['max_result_rows']);
+        $perPage = max(1, min($perPage, $this->config['max_result_rows']));
+        $offset = max(0, ($page - 1) * $perPage);
+
+        [$sql, $bindings] = $this->buildSql($dsl, $perPage, $offset);
         Log::debug($sql, $bindings);
-        try {
-            $rows = DB::connection('mysql2')->select($sql, $bindings);
-        } catch (\Exception $e) {
-            dd($e);
+
+        $rows = DB::connection('mysql2')->select($sql, $bindings);
+
+        $data = array_map(fn($row) => (array) $row, $rows);
+        $total = $this->countResults($dsl);
+
+        return [
+            'rows'  => $data,
+            'total' => $total,
+        ];
+    }
+
+    private function countResults(array $dsl): int
+    {
+        [$sql, $bindings] = $this->buildCountSql($dsl);
+        $countRow = DB::connection('mysql2')->selectOne($sql, $bindings);
+
+        return (int) ($countRow->total ?? array_values((array) $countRow)[0] ?? 0);
+    }
+
+    private function buildCountSql(array $dsl): array
+    {
+        $bindings = [];
+
+        $from = $this->quoteIdentifier($dsl['from']);
+        [$joinSql, $joinBindings] = $this->buildJoins($dsl['joins'] ?? []);
+        [$whereSql, $whereBindings] = $this->buildWhere($dsl['conditions'] ?? []);
+
+        $bindings = array_merge($bindings, $joinBindings, $whereBindings);
+
+        $sql = "SELECT COUNT(*) as total FROM {$from}";
+
+        if ($joinSql) {
+            $sql .= " {$joinSql}";
         }
-        return array_map(fn($row) => (array) $row, $rows);
+
+        if ($whereSql) {
+            $sql .= " WHERE {$whereSql}";
+        }
+
+        return [$sql, $bindings];
+    }
+
+    private function buildSql(array $dsl, ?int $limit = null, ?int $offset = null): array
+    {
+        $bindings = [];
+
+        // SELECT
+        $selectParts = $this->buildSelect($dsl);
+
+        // FROM
+        $from = $this->quoteIdentifier($dsl['from']);
+
+        // JOINs
+        [$joinSql, $joinBindings] = $this->buildJoins($dsl['joins'] ?? []);
+        $bindings = array_merge($bindings, $joinBindings);
+
+        // WHERE
+        [$whereSql, $whereBindings] = $this->buildWhere($dsl['conditions'] ?? []);
+        $bindings = array_merge($bindings, $whereBindings);
+
+        // ORDER BY
+        $orderSql = $this->buildOrderBy($dsl['order_by'] ?? null);
+
+        // Assemble
+        $sql = "SELECT {$selectParts} FROM {$from}";
+
+        if ($joinSql) {
+            $sql .= " {$joinSql}";
+        }
+
+        if ($whereSql) {
+            $sql .= " WHERE {$whereSql}";
+        }
+
+        if ($orderSql) {
+            $sql .= " ORDER BY {$orderSql}";
+        }
+
+        if ($limit !== null) {
+            $sql .= ' LIMIT ' . (int) $limit;
+            if ($offset !== null && $offset > 0) {
+                $sql .= ' OFFSET ' . (int) $offset;
+            }
+        }
+
+        return [$sql, $bindings];
     }
 
     // -------------------------------------------------------------------------
@@ -243,49 +334,6 @@ class QueryBuilderService
     // -------------------------------------------------------------------------
     // SQL Builder
     // -------------------------------------------------------------------------
-
-    private function buildSql(array $dsl): array
-    {
-        $bindings = [];
-
-        // SELECT
-        $selectParts = $this->buildSelect($dsl);
-
-        // FROM
-        $from = $this->quoteIdentifier($dsl['from']);
-
-        // JOINs
-        [$joinSql, $joinBindings] = $this->buildJoins($dsl['joins'] ?? []);
-        $bindings = array_merge($bindings, $joinBindings);
-
-        // WHERE
-        [$whereSql, $whereBindings] = $this->buildWhere($dsl['conditions'] ?? []);
-        $bindings = array_merge($bindings, $whereBindings);
-
-        // ORDER BY
-        $orderSql = $this->buildOrderBy($dsl['order_by'] ?? null);
-
-        // Assemble
-        $sql = "SELECT {$selectParts} FROM {$from}";
-
-        if ($joinSql) {
-            $sql .= " {$joinSql}";
-        }
-
-        if ($whereSql) {
-            $sql .= " WHERE {$whereSql}";
-        }
-
-        if ($orderSql) {
-            $sql .= " ORDER BY {$orderSql}";
-        }
-
-        $sql .= ' LIMIT '. $this->config['max_result_rows'];
-
-
-
-        return [$sql, $bindings];
-    }
 
     private function buildSelect(array $dsl): string
     {

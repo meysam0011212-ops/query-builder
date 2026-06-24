@@ -56,6 +56,17 @@
         resultsTbody:     $('results-tbody'),
         resultsCount:     $('results-count'),
         toast:            $('toast'),
+        resultsPagination: $('results-pagination'),
+    };
+
+    // =========================================================
+    // Pagination state
+    State.results = {
+        rows: [],
+        total: 0,
+        page: 1,
+        perPage: 500,
+        lastPage: 1,
     };
 
     // =========================================================
@@ -816,15 +827,8 @@
             const dsl = buildDsl();
             if (!dsl) return;
 
-            setLoading(true);
-            try {
-                const res = await apiFetch('POST', '/api/query-builder/execute', { query: dsl });
-                renderResults(res.data, res.count);
-            } catch (e) {
-                showToast(e.message || 'خطا در اجرای کوئری', 'error');
-            } finally {
-                setLoading(false);
-            }
+            State.results.page = 1;
+            await fetchResults(dsl);
         });
 
         DOM.btnExport.addEventListener('click', async () => {
@@ -900,6 +904,30 @@
         btn.textContent = on ? '...' : labels[target];
     }
 
+    async function fetchResults(dsl) {
+        setLoading(true);
+        try {
+            const res = await apiFetch('POST', '/api/query-builder/execute', {
+                query: dsl,
+                page: State.results.page,
+                per_page: State.results.perPage,
+            });
+
+            State.results.rows = res.data || [];
+            State.results.total = res.total || 0;
+            State.results.page = res.page || State.results.page;
+            State.results.perPage = res.per_page || State.results.perPage;
+            State.results.lastPage = res.last_page || 1;
+
+            renderResults(State.results.rows, State.results.total);
+            renderResultsPagination();
+        } catch (e) {
+            showToast(e.message || 'خطا در اجرای کوئری', 'error');
+        } finally {
+            setLoading(false);
+        }
+    }
+
     // =========================================================
     // Results Table
     // =========================================================
@@ -911,6 +939,7 @@
 
         if (!rows.length) {
             DOM.resultsTbody.innerHTML = '<tr><td style="color:var(--text-muted);padding:16px">نتیجه‌ای یافت نشد</td></tr>';
+            renderResultsPagination();
             return;
         }
 
@@ -935,6 +964,49 @@
             frag.appendChild(tr);
         });
         DOM.resultsTbody.appendChild(frag);
+        renderResultsPagination();
+    }
+
+    function renderResultsPagination() {
+        if (!DOM.resultsPagination) {
+            return;
+        }
+
+        DOM.resultsPagination.innerHTML = '';
+
+        if (State.results.lastPage <= 1) {
+            return;
+        }
+
+        const nav = document.createElement('div');
+        nav.className = 'results-pagination';
+
+        const createButton = (label, page, disabled = false) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `btn btn-sm ${disabled ? 'btn-ghost' : 'btn-secondary'}`;
+            btn.textContent = label;
+            btn.disabled = disabled;
+            btn.addEventListener('click', async () => {
+                if (disabled || State.results.page === page) return;
+                State.results.page = page;
+                const dsl = buildDsl();
+                if (!dsl) return;
+                await fetchResults(dsl);
+            });
+            return btn;
+        };
+
+        nav.appendChild(createButton('« قبلی', Math.max(1, State.results.page - 1), State.results.page <= 1));
+
+        const pageInfo = document.createElement('span');
+        pageInfo.className = 'results-page-info';
+        pageInfo.textContent = `${State.results.page} / ${State.results.lastPage}`;
+        nav.appendChild(pageInfo);
+
+        nav.appendChild(createButton('بعدی »', Math.min(State.results.lastPage, State.results.page + 1), State.results.page >= State.results.lastPage));
+
+        DOM.resultsPagination.appendChild(nav);
     }
 
     // =========================================================

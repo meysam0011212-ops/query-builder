@@ -166,6 +166,7 @@
                     <tbody id="results-tbody"></tbody>
                 </table>
             </div>
+            <div id="results-pagination"></div>
         </section>
 
         <!-- Error Toast -->

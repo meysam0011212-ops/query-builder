@@ -1,0 +1,403 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Query;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+class QueryBuilderService
+{
+    private array $config;
+    private string $query;
+
+    public function __construct()
+    {
+        $this->config = config('query_builder');
+    }
+
+    // -------------------------------------------------------------------------
+    // Public API
+    // -------------------------------------------------------------------------
+
+    /**
+     * لیست سورس‌های مجاز را برای ارسال به فرانت برمی‌گرداند
+     */
+    public function getAvailableSources(): array
+    {
+        $sources = [];
+
+        foreach ($this->config['sources'] as $tableName => $definition) {
+            $columns = [];
+            foreach ($definition['columns'] as $colName => $colDef) {
+                $columns[] = [
+                    'name'  => $colName,
+                    'label' => $colDef['label'],
+                    'type'  => $colDef['type'],
+                ];
+            }
+
+            $sources[] = [
+                'name'    => $tableName,
+                'label'   => $definition['label'],
+                'type'    => $definition['type'],
+                'columns' => $columns,
+            ];
+        }
+
+        return $sources;
+    }
+
+    /**
+     * متادیتا (operators، joinTypes) را برای فرانت برمی‌گرداند
+     */
+    public function getMetadata(): array
+    {
+        $operators = [];
+        foreach ($this->config['operators'] as $type => $ops) {
+            foreach ($ops as $op => $label) {
+                $operators[$type][] = ['value' => $op, 'label' => $label];
+            }
+        }
+
+        $joinTypes = array_map(fn($j) => ['value' => $j, 'label' => $j], $this->config['join_types']);
+
+        return [
+            'operators'   => $operators,
+            'join_types'  => $joinTypes,
+            'max_joins'   => $this->config['max_joins'],
+        ];
+    }
+
+    public function save(array $dsl, int $userId): Query
+    {
+        $this->validate($dsl);
+
+        return Query::create([
+            'user_id'  => $userId,
+            'title'    => $this->buildTitle($dsl),
+            'query'    => $dsl,
+            'sources'  => $this->getAvailableSources(),
+            'metadata' => $this->getMetadata(),
+        ]);
+    }
+
+    /**
+     * ذخیره‌های کاربر را برای نمایش در UI برمی‌گرداند
+     */
+    public function getSavedQueries(int $userId): array
+    {
+        return Query::query()
+            ->where('user_id', $userId)
+            ->latest()
+            ->get(['id', 'title', 'query', 'created_at', 'updated_at'])
+            ->map(fn (Query $query) => [
+                'id'         => $query->id,
+                'title'      => $query->title,
+                'query'      => $query->query,
+                'created_at' => $query->created_at?->toIso8601String(),
+                'updated_at' => $query->updated_at?->toIso8601String(),
+            ])
+            ->all();
+    }
+
+    /**
+     * DSL را اعتبارسنجی و اجرا می‌کند
+     *
+     * @throws \InvalidArgumentException در صورت خطا در ورودی
+     */
+    public function execute(array $dsl): array
+    {
+        $this->validate($dsl);
+
+        [$sql, $bindings] = $this->buildSql($dsl);
+        Log::debug($sql, $bindings);
+        try {
+            $rows = DB::connection('mysql2')->select($sql, $bindings);
+        } catch (\Exception $e) {
+            dd($e);
+        }
+        return array_map(fn($row) => (array) $row, $rows);
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation
+    // -------------------------------------------------------------------------
+
+    private function validate(array $dsl): void
+    {
+        // بررسی وجود سورس اصلی
+        $this->assertAllowedSource($dsl['from'] ?? null);
+
+        // بررسی ستون‌های انتخابی
+        if (!empty($dsl['select'])) {
+            foreach ($dsl['select'] as $item) {
+                $this->assertAllowedColumn($item['source'], $item['column']);
+            }
+        }
+
+        // بررسی تعداد و نوع join‌ها
+        $joins = $dsl['joins'] ?? [];
+        if (count($joins) > $this->config['max_joins']) {
+            throw new \InvalidArgumentException(
+                "حداکثر تعداد join مجاز {$this->config['max_joins']} است."
+            );
+        }
+
+        foreach ($joins as $join) {
+            $this->assertAllowedJoinType($join['type'] ?? '');
+            $this->assertAllowedSource($join['source'] ?? null);
+        }
+
+        // بررسی شرط‌ها
+        $conditions = $dsl['conditions'] ?? [];
+        if (count($conditions) > $this->config['max_conditions']) {
+            throw new \InvalidArgumentException(
+                "حداکثر تعداد شرط مجاز {$this->config['max_conditions']} است."
+            );
+        }
+
+        foreach ($conditions as $cond) {
+            $this->assertAllowedColumn($cond['source'], $cond['column']);
+            $this->assertAllowedOperator($cond['source'], $cond['column'], $cond['operator']);
+        }
+
+        // بررسی order by
+        if (!empty($dsl['order_by'])) {
+            $this->assertAllowedColumn($dsl['order_by']['source'], $dsl['order_by']['column']);
+            if (!in_array(strtoupper($dsl['order_by']['direction'] ?? 'ASC'), ['ASC', 'DESC'])) {
+                throw new \InvalidArgumentException('جهت مرتب‌سازی باید ASC یا DESC باشد.');
+            }
+        }
+    }
+
+    private function assertAllowedSource(?string $source): void
+    {
+        if (!$source || !array_key_exists($source, $this->config['sources'])) {
+            throw new \InvalidArgumentException("سورس «{$source}» مجاز نیست.");
+        }
+    }
+
+    private function assertAllowedColumn(string $source, string $column): void
+    {
+        $this->assertAllowedSource($source);
+
+        if (!array_key_exists($column, $this->config['sources'][$source]['columns'])) {
+            throw new \InvalidArgumentException("ستون «{$column}» در «{$source}» مجاز نیست.");
+        }
+    }
+
+    private function assertAllowedJoinType(string $type): void
+    {
+        if (!in_array(strtoupper($type), $this->config['join_types'])) {
+            throw new \InvalidArgumentException("نوع join «{$type}» مجاز نیست.");
+        }
+    }
+
+    private function assertAllowedOperator(string $source, string $column, string $operator): void
+    {
+        $colType   = $this->config['sources'][$source]['columns'][$column]['type'];
+        $allowedOps = array_keys($this->config['operators'][$colType] ?? []);
+
+        if (!in_array(strtoupper($operator), array_map('strtoupper', $allowedOps))) {
+            throw new \InvalidArgumentException(
+                "عملگر «{$operator}» برای ستون «{$column}» مجاز نیست."
+            );
+        }
+    }
+
+    private function buildTitle(array $dsl): string
+    {
+        $parts = [$this->getSourceLabel($dsl['from'] ?? null)];
+
+        if (!empty($dsl['select'])) {
+            $selectLabels = array_map(
+                fn (array $item) => $this->getColumnLabel($item['source'] ?? null, $item['column'] ?? null),
+                array_slice($dsl['select'], 0, 3)
+            );
+
+            $selectLabels = array_filter($selectLabels, fn ($label) => $label !== '');
+            if ($selectLabels) {
+                $parts[] = implode(', ', $selectLabels);
+            }
+        }
+
+        return Str::limit(implode(' - ', array_filter($parts)), 80, '');
+    }
+
+    private function getSourceLabel(?string $source): string
+    {
+        return $this->config['sources'][$source]['label'] ?? ($source ?: 'Query');
+    }
+
+    private function getColumnLabel(?string $source, ?string $column): string
+    {
+        if (!$source || !$column) {
+            return '';
+        }
+
+        return $this->config['sources'][$source]['columns'][$column]['label'] ?? $column;
+    }
+
+    // -------------------------------------------------------------------------
+    // SQL Builder
+    // -------------------------------------------------------------------------
+
+    private function buildSql(array $dsl): array
+    {
+        $bindings = [];
+
+        // SELECT
+        $selectParts = $this->buildSelect($dsl);
+
+        // FROM
+        $from = $this->quoteIdentifier($dsl['from']);
+
+        // JOINs
+        [$joinSql, $joinBindings] = $this->buildJoins($dsl['joins'] ?? []);
+        $bindings = array_merge($bindings, $joinBindings);
+
+        // WHERE
+        [$whereSql, $whereBindings] = $this->buildWhere($dsl['conditions'] ?? []);
+        $bindings = array_merge($bindings, $whereBindings);
+
+        // ORDER BY
+        $orderSql = $this->buildOrderBy($dsl['order_by'] ?? null);
+
+        // Assemble
+        $sql = "SELECT {$selectParts} FROM {$from}";
+
+        if ($joinSql) {
+            $sql .= " {$joinSql}";
+        }
+
+        if ($whereSql) {
+            $sql .= " WHERE {$whereSql}";
+        }
+
+        if ($orderSql) {
+            $sql .= " ORDER BY {$orderSql}";
+        }
+
+        $sql .= ' LIMIT '. $this->config['max_result_rows'];
+
+
+
+        return [$sql, $bindings];
+    }
+
+    private function buildSelect(array $dsl): string
+    {
+        $select = $dsl['select'] ?? [];
+
+        if (empty($select)) {
+            // همه ستون‌های سورس اصلی
+            // این پتانسیل درخواست سنگین داره و باید خطا بده که حتما اسم ستون ها باشه
+            throw new \InvalidArgumentException('لطفاً نام ستون‌ها را مشخص کنید.');
+            //return $this->quoteIdentifier($dsl['from']) . '.*';
+        }
+
+        $parts = [];
+        foreach ($select as $item) {
+            $col   = $this->quoteIdentifier($item['source']) . '.' . $this->quoteIdentifier($item['column']);
+            $alias = $item['alias'] ?? null;
+
+            $parts[] = $alias
+                ? "{$col} AS " . $this->quoteIdentifier($alias)
+                : $col;
+        }
+
+        return implode(', ', $parts);
+    }
+
+    private function buildJoins(array $joins): array
+    {
+        $parts    = [];
+        $bindings = [];
+
+        foreach ($joins as $join) {
+            $type      = strtoupper($join['type']);
+            $table     = $this->quoteIdentifier($join['source']);
+            $leftCol   = $this->quoteIdentifier($join['on']['left_source'])  . '.' . $this->quoteIdentifier($join['on']['left_column']);
+            $rightCol  = $this->quoteIdentifier($join['on']['right_source']) . '.' . $this->quoteIdentifier($join['on']['right_column']);
+
+            $parts[] = "{$type} {$table} ON {$leftCol} = {$rightCol}";
+        }
+
+        return [implode(' ', $parts), $bindings];
+    }
+
+    private function buildWhere(array $conditions): array
+    {
+        if (empty($conditions)) {
+            return ['', []];
+        }
+
+        $parts    = [];
+        $bindings = [];
+
+        foreach ($conditions as $index => $cond) {
+            $col      = $this->quoteIdentifier($cond['source']) . '.' . $this->quoteIdentifier($cond['column']);
+            $operator = strtoupper($cond['operator']);
+            $value    = $cond['value'];
+            $logic    = ($index === 0) ? '' : strtoupper($cond['logic'] ?? 'AND');
+
+            [$condSql, $condBindings] = $this->buildCondition($col, $operator, $value);
+
+            $prefix  = $logic ? "{$logic} " : '';
+            $parts[] = "{$prefix}{$condSql}";
+            $bindings = array_merge($bindings, $condBindings);
+        }
+
+        return [implode(' ', $parts), $bindings];
+    }
+
+    private function buildCondition(string $col, string $operator, mixed $value): array
+    {
+        return match ($operator) {
+            'LIKE', 'NOT LIKE' => [
+                "{$col} {$operator} ?",
+                ['%' . $value . '%'],
+            ],
+            'BETWEEN' => [
+                "{$col} BETWEEN ? AND ?",
+                [$value['from'], $value['to']],
+            ],
+            'IN' => [
+                "{$col} IN (" . implode(',', array_fill(0, count((array)$value), '?')) . ")",
+                array_values((array)$value),
+            ],
+            default => [
+                "{$col} {$operator} ?",
+                [$value],
+            ],
+        };
+    }
+
+    private function buildOrderBy(?array $orderBy): string
+    {
+        if (!$orderBy) {
+            return '';
+        }
+
+        $col       = $this->quoteIdentifier($orderBy['source']) . '.' . $this->quoteIdentifier($orderBy['column']);
+        $direction = strtoupper($orderBy['direction'] ?? 'ASC');
+
+        return "{$col} {$direction}";
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    private function quoteIdentifier(string $name): string
+    {
+        // فقط حروف، اعداد و underscore مجاز است
+        if (!preg_match('/^[a-zA-Z0-9_]+$/', $name)) {
+            throw new \InvalidArgumentException("شناسه نامعتبر: «{$name}»");
+        }
+
+        return "`{$name}`";
+    }
+}

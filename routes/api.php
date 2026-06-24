@@ -1,0 +1,37 @@
+<?php
+
+use App\Http\Controllers\QueryBuilderController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| API Routes - Query Builder
+|--------------------------------------------------------------------------
+| این روت‌ها باید پشت middleware احراز هویت قرار بگیرند
+| مثال: ->middleware(['auth:sanctum'])
+*/
+
+
+
+Route::middleware(['auth:sanctum'])->prefix('query-builder')->name('query-builder.')->group(function () {
+
+    // دریافت سورس‌ها و متادیتا
+    Route::get('sources', [QueryBuilderController::class, 'sources'])
+        ->name('sources');
+
+    // اجرای کوئری و دریافت نتیجه JSON
+    Route::post('execute', [QueryBuilderController::class, 'execute'])
+        ->name('execute');
+
+    // اجرای کوئری و دانلود Excel
+    Route::post('export', [QueryBuilderController::class, 'export'])
+        ->name('export');
+
+    // save the query
+    Route::post('save', [QueryBuilderController::class, 'save'])
+        ->name('save');
+
+    // saved queries for the current user
+    Route::get('saved', [QueryBuilderController::class, 'saved'])
+        ->name('saved');
+});

@@ -100,6 +100,19 @@ return [
             ],
         ],
 
+        'export_test_data' => [
+            'label'   => 'دیتای تست',
+            'type'    => 'table',
+            'columns' => [
+                'id' => ['label' => 'شناسه',               'type' => 'number'],
+                'name' => ['label' => 'نام',               'type' => 'string'],
+                'email' => ['label' => 'ایمیل',               'type' => 'string'],
+                'description' => ['label' => 'توضیحات',               'type' => 'string'],
+                'payload' => ['label' => 'پیلود',               'type' => 'string'],
+                'created_at' => ['label' => 'تاریخ ساخت',               'type' => 'datetime'],
+            ]
+        ],
+
 //        'events' => [
 //            'label'   => 'مسابقات',
 //            'type'    => 'table',

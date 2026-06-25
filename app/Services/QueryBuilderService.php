@@ -117,25 +117,79 @@ class QueryBuilderService
     {
         $this->validate($dsl);
 
-        $perPage = $perPage ?: min(50, $this->config['max_result_rows']);
-        $perPage = max(1, min($perPage, $this->config['max_result_rows']));
-        $offset = max(0, ($page - 1) * $perPage);
+        if ($perPage) {
+            $perPage = min(50, $this->config['max_result_rows']);
+            $perPage = max(1, min($perPage, $this->config['max_result_rows']));
+            $offset = max(0, ($page - 1) * $perPage);
+        } else{
+            $offset = null;
+        }
 
         [$sql, $bindings] = $this->buildSql($dsl, $perPage, $offset);
-        Log::debug($sql, $bindings);
 
+
+        Log::info('Before query', [
+            'memory' => memory_get_usage(true)
+        ]);
         $rows = DB::connection('mysql2')->select($sql, $bindings);
+        Log::info('After query', [
+            'memory' => memory_get_usage(true)
+        ]);
 
-        $data = array_map(fn($row) => (array) $row, $rows);
-        $total = $this->countResults($dsl);
+//        $data = array_map(fn($row) => (array) $row, $rows);
+//
+//        $total = $this->countResults($dsl);
 
         return [
-            'rows'  => $data,
-            'total' => $total,
+            'rows'  => $rows,
+            'total' => $this->countResults($dsl),
         ];
     }
 
-    private function countResults(array $dsl): int
+
+    public function executeCursor(array $dsl): \Generator
+    {
+        $this->validate($dsl);
+
+        [$sql, $bindings] = $this->buildSql($dsl, null, null);
+
+        foreach (DB::connection('mysql2')->cursor($sql, $bindings) as $row) {
+            yield (array) $row;
+        }
+    }
+
+    public function exportRows(array $dsl): \Generator
+    {
+        $this->validate($dsl);
+
+        [$sql, $bindings] = $this->buildSql($dsl, null, null);
+
+        $pdo = DB::connection('mysql2')->getPdo();
+        $pdo->setAttribute(
+            \PDO::MYSQL_ATTR_USE_BUFFERED_QUERY,
+            false
+        );
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($bindings);
+
+        $count = 0;
+
+        while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+            $count++;
+
+            if ($count % 50000 === 0) {
+                Log::info('Export progress', [
+                    'rows' => $count,
+                    'memory_mb' => round(memory_get_usage(true)/1024/1024, 2),
+                ]);
+            }
+
+            yield $row;
+        }
+    }
+
+    public function countResults(array $dsl): int
     {
         [$sql, $bindings] = $this->buildCountSql($dsl);
         $countRow = DB::connection('mysql2')->selectOne($sql, $bindings);

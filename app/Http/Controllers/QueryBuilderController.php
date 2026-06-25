@@ -5,10 +5,15 @@ namespace App\Http\Controllers;
 use App\Services\QueryBuilderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+
+use Rap2hpoutre\FastExcel\FastExcel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class QueryBuilderController extends Controller
 {
@@ -110,7 +115,7 @@ class QueryBuilderController extends Controller
     // POST /api/query-builder/export
     // -------------------------------------------------------------------------
 
-    public function export(Request $request): StreamedResponse|JsonResponse
+    public function export(Request $request): BinaryFileResponse|JsonResponse
     {
         $validated = $this->validateDsl($request);
 
@@ -118,25 +123,23 @@ class QueryBuilderController extends Controller
             return response()->json(['errors' => $validated->errors()], 422);
         }
 
-        $page = max(1, (int) $request->input('page', 1));
-        $perPage = (int) $request->input('per_page', $this->service->getDefaultPerPage());
+//        $page = max(1, (int) $request->input('page', 1));
+//        $perPage = (int) $request->input('per_page', $this->service->getDefaultPerPage());
 
         try {
-            /** @var array{rows: array, total: int} $rows */
-            $rows = $this->service->execute($request->input('query'), $page, $perPage);
+//            $rows = $this->service->execute($request->input('query'));
+            $rows = $this->service->countResults($request->input('query'));
         } catch (\InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
             return response()->json(['message' => 'خطا در اجرای کوئری.'], 500);
         }
 
-        if (empty($rows) || $rows['total'] === 0) {
+        if (empty($rows)) {
             return response()->json(['message' => 'داده‌ای برای خروجی وجود ندارد.'], 422);
         }
 
-
-
-        return $this->buildExcelResponse($rows['rows']);
+        return $this->buildExcelResponse($request);
     }
 
     // -------------------------------------------------------------------------
@@ -157,22 +160,57 @@ class QueryBuilderController extends Controller
         ]);
     }
 
-    private function buildExcelResponse(array $rows): StreamedResponse
+    private function buildExcelResponse(Request $request): BinaryFileResponse
+    {
+        $filename = 'query_result_' . now()->format('Ymd_His') . '.xlsx';
+
+        $path = storage_path('app/tmp/' . $filename);
+
+        if (! is_dir(dirname($path))) {
+            mkdir(dirname($path), 0755, true);
+        }
+
+        Log::info('Start export');
+
+        $start = microtime(true);
+
+        register_shutdown_function(function () use ($start) {
+            Log::info('Export finished', [
+                'duration' => round(microtime(true) - $start, 2),
+                'peak_memory_mb' => round(memory_get_peak_usage(true)/1024/1024, 2),
+            ]);
+        });
+
+        $rows = $this->service->exportRows($request->input('query'));
+
+        (new FastExcel($rows))->export($path);
+
+        return response()->download($path)->deleteFileAfterSend();
+    }
+
+    private function buildExcelResponse2(array &$rows): StreamedResponse
     {
         $spreadsheet = new Spreadsheet();
         $sheet       = $spreadsheet->getActiveSheet();
 
         // Header row
-        $headers = array_keys($rows[0]);
-        foreach ($headers as $colIndex => $header) {
-            $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIndex + 1) . '1';
-            $sheet->setCellValue($cell, $header);
-            $sheet->getStyle($cell)->getFont()->setBold(true);
+        $headers = array_keys((array)$rows[0]);
+        foreach ($headers as $index => $header) {
+            $column = Coordinate::stringFromColumnIndex($index + 1);
+
+            $sheet->setCellValue($column . '1', $header);
+
+            $sheet->getStyle($column . '1')
+                ->getFont()
+                ->setBold(true);
+
+            $sheet->getColumnDimension($column)
+                ->setWidth(max(strlen($header), 15));
         }
 
         // Data rows
         foreach ($rows as $rowIndex => $row) {
-            foreach (array_values($row) as $colIndex => $value) {
+            foreach (array_values((array)$row) as $colIndex => $value) {
                 $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIndex + 1) . ($rowIndex + 2);
                 $sheet->setCellValue($cell, $value);
             }
@@ -186,8 +224,19 @@ class QueryBuilderController extends Controller
         $writer   = new Xlsx($spreadsheet);
         $filename = 'query_result_' . now()->format('Ymd_His') . '.xlsx';
 
+        Log::info('After spreadsheet', [
+            'memory' => memory_get_usage(true)
+        ]);
+
         return response()->streamDownload(
-            fn() => $writer->save('php://output'),
+            function () use ($writer, $spreadsheet) {
+                $writer->save('php://output');
+
+                $spreadsheet->disconnectWorksheets();
+                unset($spreadsheet);
+
+                gc_collect_cycles();
+            },
             $filename,
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
         );

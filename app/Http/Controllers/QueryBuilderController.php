@@ -185,6 +185,13 @@ class QueryBuilderController extends Controller
 
         (new FastExcel($rows))->export($path);
 
+        Log::info('Export file generated', [
+            'seconds' => round(microtime(true) - $start, 2),
+        ]);
+        Log::info('File size', [
+            'mb' => round(filesize($path) / 1024 / 1024, 2),
+        ]);
+
         return response()->download($path)->deleteFileAfterSend();
     }
 

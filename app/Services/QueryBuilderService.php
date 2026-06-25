@@ -173,6 +173,8 @@ class QueryBuilderService
         $stmt = $pdo->prepare($sql);
         $stmt->execute($bindings);
 
+        Log::debug($sql, $bindings);
+
         $count = 0;
 
         while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {

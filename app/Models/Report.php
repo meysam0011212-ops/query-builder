@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * @property-read int $id
  * @property-read ReportStatusEnum $status
+ * @property-read  $created_at
  * @property-read array $query
  */
 class Report extends Model

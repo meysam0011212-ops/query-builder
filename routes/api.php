@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\QueryBuilderController;
+use App\Http\Controllers\ReportController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -17,10 +18,8 @@ Route::middleware(['auth:sanctum'])->prefix('query-builder')->name('query-builde
 
 
     Route::prefix('report')->name('report.')->group(function () {
-        Route::post('generate', [QueryBuilderController::class, 'export'])
-            ->name('export');
+        Route::post('generate', [ReportController::class, 'generate'])->name('generate');
     });
-
 
 
     // دریافت سورس‌ها و متادیتا

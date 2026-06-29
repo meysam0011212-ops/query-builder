@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\QueryRequest;
 use App\Services\QueryBuilderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,14 +26,8 @@ class QueryBuilderController extends Controller
     // POST /api/query-builder/save
     // -------------------------------------------------------------------------
 
-    public function save(Request $request): JsonResponse
+    public function save(QueryRequest $request): JsonResponse
     {
-        $validated = $this->validateDsl($request);
-
-        if ($validated->fails()) {
-            return response()->json(['errors' => $validated->errors()], 422);
-        }
-
         try {
             $query = $this->service->save($request->input('query'), $request->user()->id);
 
@@ -80,14 +75,8 @@ class QueryBuilderController extends Controller
     // POST /api/query-builder/execute
     // -------------------------------------------------------------------------
 
-    public function execute(Request $request): JsonResponse
+    public function execute(QueryRequest $request): JsonResponse
     {
-        $validated = $this->validateDsl($request);
-
-        if ($validated->fails()) {
-            return response()->json(['errors' => $validated->errors()], 422);
-        }
-
         $page = max(1, (int) $request->input('page', 1));
         $perPage = (int) $request->input('per_page', $this->service->getDefaultPerPage());
 
@@ -111,45 +100,12 @@ class QueryBuilderController extends Controller
         }
     }
 
-    public function export(Request $request): JsonResponse
-    {
-        $validated = $this->validateDsl($request);
-
-        if ($validated->fails()) {
-            return response()->json(['errors' => $validated->errors()], 422);
-        }
-
-        try {
-            $report = $this->service->export($request->input('query'), $request->user()->id);
-
-            return response()->json([
-                'message' => 'درخواست ثبت گزارش با موفقیت ساخته شد',
-                'data'    => [
-                    'id'         => $report->id,
-                    'query'      => $report->query,
-                    'created_at' => $report->created_at?->toIso8601String(),
-                ],
-            ]);
-        } catch (\Throwable $e) {
-            report($e);
-            return response()->json([
-                'message' => 'خطا در ذخیره کوئری',
-            ], 500);
-        }
-    }
-
     // -------------------------------------------------------------------------
     // POST /api/query-builder/export
     // -------------------------------------------------------------------------
 
-    public function export2(Request $request): BinaryFileResponse|JsonResponse
+    public function export(QueryRequest $request): BinaryFileResponse|JsonResponse
     {
-        $validated = $this->validateDsl($request);
-
-        if ($validated->fails()) {
-            return response()->json(['errors' => $validated->errors()], 422);
-        }
-
 //        $page = max(1, (int) $request->input('page', 1));
 //        $perPage = (int) $request->input('per_page', $this->service->getDefaultPerPage());
 

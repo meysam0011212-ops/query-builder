@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-
+/**
+ * @property-read int $id
+ */
 class Query extends Model
 {
     protected $table = 'queries';

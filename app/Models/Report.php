@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Models;
+
+use App\Enum\ReportStatusEnum;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * @property-read int $id
+ * @property-read ReportStatusEnum $status
+ * @property-read array $query
+ */
+class Report extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'query_id',
+        'query_string',
+        'filename',
+        'status',
+        'total_records',
+        'processed_records',
+        'file_path',
+        'file_size',
+        'error_message',
+        'query',
+        'metadata',
+        'started_at',
+        'completed_at',
+    ];
+
+    protected $casts = [
+        'status' => ReportStatusEnum::class,
+        'query' => 'array',
+        'metadata' => 'array',
+        'started_at' => 'datetime',
+        'completed_at' => 'datetime',
+    ];
+}

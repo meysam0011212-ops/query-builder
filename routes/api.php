@@ -15,6 +15,14 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum'])->prefix('query-builder')->name('query-builder.')->group(function () {
 
+
+    Route::prefix('report')->name('report.')->group(function () {
+        Route::post('generate', [QueryBuilderController::class, 'export'])
+            ->name('export');
+    });
+
+
+
     // دریافت سورس‌ها و متادیتا
     Route::get('sources', [QueryBuilderController::class, 'sources'])
         ->name('sources');

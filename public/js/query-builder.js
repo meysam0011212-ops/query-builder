@@ -837,7 +837,9 @@
 
             setLoading(true, 'export');
             try {
-                await downloadFile('/api/query-builder/export', { query: dsl });
+                const res = await apiFetch('POST', '/api/query-builder/export?t='+Date.now(), { query: dsl });
+
+                showToast(res.message || 'درخواست ثبت شد', 'success');
             } catch (e) {
                 showToast(e.message || 'خطا در خروجی Excel', 'error');
             } finally {
@@ -907,7 +909,7 @@
     async function fetchResults(dsl) {
         setLoading(true);
         try {
-            const res = await apiFetch('POST', '/api/query-builder/execute', {
+            const res = await apiFetch('POST', '/api/query-builder/execute?time='+Date.now(), {
                 query: dsl,
                 page: State.results.page,
                 per_page: State.results.perPage,

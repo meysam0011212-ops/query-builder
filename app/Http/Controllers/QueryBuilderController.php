@@ -111,11 +111,38 @@ class QueryBuilderController extends Controller
         }
     }
 
+    public function export(Request $request): JsonResponse
+    {
+        $validated = $this->validateDsl($request);
+
+        if ($validated->fails()) {
+            return response()->json(['errors' => $validated->errors()], 422);
+        }
+
+        try {
+            $report = $this->service->export($request->input('query'), $request->user()->id);
+
+            return response()->json([
+                'message' => 'درخواست ثبت گزارش با موفقیت ساخته شد',
+                'data'    => [
+                    'id'         => $report->id,
+                    'query'      => $report->query,
+                    'created_at' => $report->created_at?->toIso8601String(),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json([
+                'message' => 'خطا در ذخیره کوئری',
+            ], 500);
+        }
+    }
+
     // -------------------------------------------------------------------------
     // POST /api/query-builder/export
     // -------------------------------------------------------------------------
 
-    public function export(Request $request): BinaryFileResponse|JsonResponse
+    public function export2(Request $request): BinaryFileResponse|JsonResponse
     {
         $validated = $this->validateDsl($request);
 

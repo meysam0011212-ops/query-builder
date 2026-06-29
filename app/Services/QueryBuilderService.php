@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Enum\ReportStatusEnum;
+use App\Jobs\GenerateReport;
 use App\Models\Query;
+use App\Models\Report;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -79,13 +82,40 @@ class QueryBuilderService
     {
         $this->validate($dsl);
 
-        return Query::create([
+        return Query::query()->create([
             'user_id'  => $userId,
             'title'    => $this->buildTitle($dsl),
             'query'    => $dsl,
             'sources'  => $this->getAvailableSources(),
             'metadata' => $this->getMetadata(),
         ]);
+    }
+
+    public function export(array $dsl, int $userId): Report
+    {
+        try {
+            $this->validate($dsl);
+
+            $query = $this->save($dsl, $userId);
+
+            $countRows = $this->countResults($dsl);
+
+            $report = Report::query()->create([
+                'user_id' => $userId,
+                'query_id' => $query->id,
+                'status' => ReportStatusEnum::PENDING,
+                'query'    => $dsl,
+                'total_records'    => $countRows,
+                'processed_records'    => 0,
+            ]);
+
+            GenerateReport::dispatch($report);
+
+            return $report;
+
+        } catch (\Throwable $e) {
+            dd($e->getMessage(), $e->getFile(), $e->getLine(), $e->getCode(), $e->getTraceAsString());
+        }
     }
 
     /**
@@ -158,7 +188,7 @@ class QueryBuilderService
         }
     }
 
-    public function exportRows(array $dsl): \Generator
+    public function exportRows(array $dsl, ?Report $report = null): \Generator
     {
         $this->validate($dsl);
 
@@ -180,12 +210,16 @@ class QueryBuilderService
         while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
             $count++;
 
-            if ($count % 50000 === 0) {
+            if ($count % 10 === 0) {
                 Log::info('Export progress', [
                     'rows' => $count,
                     'memory_mb' => round(memory_get_usage(true)/1024/1024, 2),
                 ]);
+                // TODO: raise a broadcast to inform the user, the number of the processed records
             }
+
+            $row['x'] = $count;
+//            Log::info('row value::'.gettype($row), $row);
 
             yield $row;
         }

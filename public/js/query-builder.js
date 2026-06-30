@@ -51,6 +51,7 @@
         btnReset:         $('btn-reset'),
         btnCloseResults:  $('btn-close-results'),
         btnRefreshReports: $('btn-refresh-reports'),
+        topbarTitle:      $('topbar-title'),
         dslPreview:       $('dsl-preview'),
         resultsSection:   $('results-section'),
         resultsThead:     $('results-thead'),
@@ -207,6 +208,8 @@
 
         if (!State.savedQueries.length) {
             DOM.savedQueryList.innerHTML = '<div class="saved-query-empty">هنوز کوئری ذخیره نشده است</div>';
+            updateQueryLabel();
+            updateButtons();
             return;
         }
 
@@ -233,6 +236,9 @@
             item.addEventListener('click', () => loadSavedQuery(query.id));
             DOM.savedQueryList.appendChild(item);
         });
+
+        updateQueryLabel();
+        updateButtons();
     }
 
     // =========================================================
@@ -500,11 +506,7 @@
     function renderConditions() {
         DOM.conditionList.innerHTML = '';
 
-        console.log('renderConditions INIT');
-        console.log('State.conditions', State.conditions);
-
         State.conditions.forEach((cond, i) => {
-            console.log('renderConditions', cond, i);
             const row = Templates.conditionRow.cloneNode(true);
             const rowEl = row.querySelector('.condition-row');
             rowEl.dataset.index = i;
@@ -562,7 +564,6 @@
                     if (op.value === cond.operator) opt.selected = true;
                     opSel.appendChild(opt);
                 });
-                console.log('0000', row, row.querySelector('.condition-value-wrap'));
                 opSel.addEventListener('change', () => {
                     State.conditions[i].operator = opSel.value || null;
                     State.conditions[i].value    = null;
@@ -575,7 +576,6 @@
                 opSel.disabled = true;
             }
 
-            console.log('2222', row, row.querySelector('.condition-value-wrap'));
             // Value input
             renderConditionValue(row.querySelector('.condition-value-wrap'), i);
 
@@ -591,18 +591,14 @@
     }
 
     function renderConditionValue(wrap, i) {
-        console.log('wrap', wrap, i);
         wrap.innerHTML = '';
         const cond = State.conditions[i];
-        console.log('cond', cond);
         if (!cond.operator) return;
 
         const op      = cond.operator.toUpperCase();
         const colType = cond.colType;
         const inputType = colType === 'date' ? 'date' : colType === 'number' ? 'number' : 'text';
         const isBoolean = colType === 'boolean';
-
-        console.log('inputType', inputType);
 
         if (op === 'BETWEEN') {
             const div = document.createElement('div');
@@ -846,8 +842,12 @@
         State.activeSavedQueryId = savedQuery.id;
         applyDslToState(savedQuery.query);
         renderSavedQueries();
+        updateQueryLabel();
+        updateButtons();
         DOM.resultsSection.style.display = 'none';
         showToast('کوئری بارگذاری شد', 'success');
+        bindFromZone();
+        // bindGlobalEvents();
     }
 
     // =========================================================
@@ -866,9 +866,19 @@
             const dsl = buildDsl();
             if (!dsl) return;
 
+            if (!State.activeSavedQueryId) {
+                showToast('برای ثبت گزارش، ابتدا کوئری را ذخیره یا بارگذاری کنید', 'error');
+                return;
+            }
+
             setButtonLoading(DOM.btnExport, true);
             try {
-                const res = await apiFetch('POST', '/api/query-builder/reports/generate', { query: dsl }, 'در حال ثبت گزارش');
+                const res = await apiFetch(
+                    'POST',
+                    '/api/query-builder/reports/generate',
+                    { query: dsl, query_id: State.activeSavedQueryId },
+                    'در حال ثبت گزارش'
+                );
                 const report = normalizeReportRecord(res.data || res.report || res);
 
                 if (!report || report.id === null || report.id === undefined) {
@@ -914,6 +924,8 @@
                     ];
                     State.activeSavedQueryId = savedQuery.id;
                     renderSavedQueries();
+                    updateQueryLabel();
+                    updateButtons();
                 }
 
                 showToast(res.message || 'کوئری ذخیره شد', 'success');
@@ -936,6 +948,7 @@
             renderJoins();
             renderConditions();
             renderOrderbyTag();
+            updateQueryLabel();
             updateButtons();
             updateDslPreview();
             DOM.resultsSection.style.display = 'none';
@@ -1073,11 +1086,24 @@
     // =========================================================
     function updateButtons() {
         const hasFrom = !!State.from;
+        const hasQueryId = !!State.activeSavedQueryId;
         DOM.btnRun.disabled         = !hasFrom;
         DOM.btnSave.disabled         = !hasFrom;
-        DOM.btnExport.disabled      = !hasFrom;
+        DOM.btnExport.disabled      = !hasFrom || !hasQueryId;
         DOM.btnAddJoin.disabled     = !hasFrom;
         DOM.btnAddCondition.disabled = !hasFrom;
+    }
+
+    function updateQueryLabel() {
+        const label = State.activeSavedQueryId
+            ? `Query[${State.activeSavedQueryId}]`
+            : 'Query Builder';
+
+        if (DOM.topbarTitle) {
+            DOM.topbarTitle.textContent = label;
+        }
+
+        document.title = label;
     }
 
     // =========================================================
@@ -1567,13 +1593,9 @@
         const tabs = document.querySelectorAll('[data-sidebar-tab]');
         const panels = document.querySelectorAll('[data-sidebar-panel]');
 
-        console.log('tabs', tabs);
-
         const activate = tabName => {
-            console.log('#########tabName', tabName);
 
             tabs.forEach(tab => {
-                console.log('tab2', tab);
                 const active = tab.dataset.sidebarTab === tabName;
                 tab.classList.toggle('is-active', active);
                 tab.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -1591,7 +1613,6 @@
         };
 
         tabs.forEach(tab => {
-            console.log('@@@@@@@@@@@@tab', tab);
             tab.addEventListener('click', () => activate(tab.dataset.sidebarTab));
         });
     }

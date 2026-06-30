@@ -279,8 +279,6 @@ body {
 .reports-table-wrap {
     overflow: auto;
     flex: 1 1 auto;
-    min-height: 0;
-    max-height: calc(100vh - 210px);
 }
 
 .reports-table {

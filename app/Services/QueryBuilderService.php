@@ -92,18 +92,16 @@ class QueryBuilderService
         ]);
     }
 
-    public function export(array $dsl, int $userId): Report
+    public function export(array $dsl, int $userId, int $queryId): Report
     {
         try {
             $this->validate($dsl);
-
-            $query = $this->save($dsl, $userId);
 
             $countRows = $this->countResults($dsl);
 
             $report = Report::query()->create([
                 'user_id' => $userId,
-                'query_id' => $query->id,
+                'query_id' => $queryId,
                 'status' => ReportStatusEnum::PENDING,
                 'query'    => $dsl,
                 'total_records'    => $countRows,

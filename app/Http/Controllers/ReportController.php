@@ -54,7 +54,14 @@ class ReportController extends Controller
     public function generate(QueryRequest $request): JsonResponse
     {
         try {
-            $report = $this->service->export($request->input('query'), $request->user()->id);
+            $queryId = $request->input('query_id');
+            if (!$queryId) {
+                return response()->json([
+                    'message' => 'ابتدا کوئری را ذخیره یا بارگذاری کنید',
+                ], 422);
+            }
+
+            $report = $this->service->export($request->input('query'), $request->user()->id, (int) $queryId);
 
             return response()->json([
                 'message' => 'درخواست ثبت گزارش با موفقیت ساخته شد',

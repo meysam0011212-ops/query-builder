@@ -65,12 +65,12 @@
                     <thead>
                     <tr>
                         <th>id</th>
-                        <th>query_name</th>
-                        <th>name</th>
-                        <th>filename</th>
-                        <th>status</th>
-                        <th>started_at</th>
-                        <th>completed_at</th>
+                        <th>نام کوئری</th>
+                        <th>نام کاربر</th>
+                        <th>نام فایل</th>
+                        <th>وضعیت</th>
+                        <th>زمان شروع</th>
+                        <th>زمان پایان</th>
                     </tr>
                     </thead>
                     <tbody id="reports-tbody">
@@ -88,7 +88,7 @@
         <header id="topbar">
             <div class="topbar-brand">
                 <span class="brand-dot"></span>
-                <span>Query Builder</span>
+                <span id="topbar-title">Query Builder</span>
             </div>
             <div class="topbar-actions">
                 <button id="btn-reset" class="btn btn-ghost">

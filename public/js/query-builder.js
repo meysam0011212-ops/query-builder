@@ -1197,9 +1197,27 @@
             }
         };
 
+        const maybeHandle = (eventName, payload) => {
+            if (!eventName) return;
+
+            const name = String(eventName);
+            const lowered = name.toLowerCase();
+            if (
+                lowered === 'reports.update' ||
+                lowered.includes('reportevent') ||
+                lowered.includes('report') ||
+                lowered.includes('update')
+            ) {
+                handleUpdate(payload);
+            }
+        };
+
         channel.bind('reports.update', handleUpdate);
         channel.bind('ReportEvent', handleUpdate);
         channel.bind('App\\Events\\ReportEvent', handleUpdate);
+        if (typeof channel.bind_global === 'function') {
+            channel.bind_global(maybeHandle);
+        }
     }
 
     function openReportModal(reportLike, force = false) {

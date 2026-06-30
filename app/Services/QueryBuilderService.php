@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enum\ReportStatusEnum;
+use App\Events\ReportEvent;
 use App\Jobs\GenerateReport;
 use App\Models\Query;
 use App\Models\Report;
@@ -108,6 +109,8 @@ class QueryBuilderService
                 'total_records'    => $countRows,
                 'processed_records'    => 0,
             ]);
+
+            event(new ReportEvent($report));
 
             GenerateReport::dispatch($report);
 
@@ -215,7 +218,11 @@ class QueryBuilderService
                     'rows' => $count,
                     'memory_mb' => round(memory_get_usage(true)/1024/1024, 2),
                 ]);
-//                 TODO: raise a broadcast to inform the user, the number of the processed records
+                if ($report) {
+                    $report->processed_records = $count;
+                    $report->save();
+                    event(new ReportEvent($report));
+                }
             }
 
             $row['x'] = $count;

@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enum\ReportStatusEnum;
+use App\Events\ReportEvent;
 use App\Models\Report;
 use App\Services\QueryBuilderService;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -37,7 +38,8 @@ class GenerateReport implements ShouldQueue
             'started_at' => now(),
         ]);
 
-        // TODO: raise a broadcast to inform the user, the process as been began
+        event(new ReportEvent($this->report));
+
         $filenameWithoutExtension = 'report_'.uniqid().'_'. now()->format('Ymd_His');
         $path = storage_path('app/tmp/' . $filenameWithoutExtension);
         $extension = 'xlsx';
@@ -85,6 +87,8 @@ class GenerateReport implements ShouldQueue
             'file_path' => $path. '.'.$extension,
             'file_size' => $fileSize,
         ]);
+
+        event(new ReportEvent($this->report));
     }
 
     private function mb(int $fileSize): int

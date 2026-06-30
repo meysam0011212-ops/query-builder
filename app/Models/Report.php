@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read int $user_id
  * @property-read ReportStatusEnum $status
  * @property-read  string $file_path
+ * @property  int $processed_records
  * @property-read  $created_at
  * @property-read array $query
  */

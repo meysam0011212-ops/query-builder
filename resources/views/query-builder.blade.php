@@ -27,6 +27,7 @@
     <aside id="sidebar">
         <div class="sidebar-tabs" role="tablist" aria-label="Sidebar views">
             <button type="button" class="sidebar-tab is-active" data-sidebar-tab="builder" role="tab" aria-selected="true">منابع</button>
+            <button type="button" class="sidebar-tab" data-sidebar-tab="queries" role="tab" aria-selected="false">کوئری‌ها</button>
             <button type="button" class="sidebar-tab" data-sidebar-tab="reports" role="tab" aria-selected="false">گزارش‌ها</button>
         </div>
 
@@ -40,9 +41,11 @@
                 <div class="skeleton-loader"></div>
                 <div class="skeleton-loader"></div>
             </div>
-            <div class="sidebar-header sidebar-header-sub">
-                <span class="sidebar-icon">⌁</span>
-                <h2>کوئری‌های ذخیره‌شده</h2>
+        </div>
+
+        <div class="sidebar-panel" data-sidebar-panel="queries" role="tabpanel">
+            <div class="sidebar-panel-header">
+                <h2 class="sidebar-panel-title">کوئری‌های ذخیره‌شده</h2>
             </div>
             <div id="saved-query-list" class="saved-query-list">
                 <div class="saved-query-empty">هنوز کوئری ذخیره نشده است</div>

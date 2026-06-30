@@ -66,6 +66,9 @@
         reportModalStatusIcon: $('report-modal-status-icon'),
         reportModalStatusline: $('report-modal-statusline'),
         reportModalId:     $('report-modal-id'),
+        reportModalQueryId: $('report-modal-query-id'),
+        reportModalUserName: $('report-modal-user-name'),
+        reportModalFilename: $('report-modal-filename'),
         reportModalStatus: $('report-modal-status'),
         reportModalTotal:  $('report-modal-total'),
         reportModalProcessed: $('report-modal-processed'),
@@ -73,6 +76,7 @@
         reportModalStarted: $('report-modal-started'),
         reportModalCompleted: $('report-modal-completed'),
         reportModalMessage: $('report-modal-message'),
+        reportModalDownload: $('report-modal-download'),
     };
 
     // =========================================================
@@ -1101,9 +1105,11 @@
         return {
             ...report,
             id: report.id ?? report.report_id ?? report.uuid ?? null,
+            query_id: report.query_id ?? report.queryId ?? report.q?.id ?? null,
             query_name: report.query_name ?? report.q?.name ?? report.q?.title ?? report.q?.query_name ?? '—',
             name: report.name ?? report.user?.name ?? report.user_name ?? '—',
             filename: report.filename ?? report.file_name ?? '—',
+            user_name: report.user?.name ?? report.name ?? report.user_name ?? '—',
             status: report.status ?? 'pending',
             started_at: report.started_at ?? report.startedAt ?? null,
             completed_at: report.completed_at ?? report.completedAt ?? null,
@@ -1248,6 +1254,9 @@
         }
 
         if (DOM.reportModalId) DOM.reportModalId.textContent = safeText(report.id);
+        if (DOM.reportModalQueryId) DOM.reportModalQueryId.textContent = safeText(report.query_id);
+        if (DOM.reportModalUserName) DOM.reportModalUserName.textContent = safeText(report.user_name);
+        if (DOM.reportModalFilename) DOM.reportModalFilename.textContent = safeText(report.filename);
         if (DOM.reportModalStatus) DOM.reportModalStatus.textContent = safeText(label);
         if (DOM.reportModalTotal) DOM.reportModalTotal.textContent = safeText(report.total_records);
         if (DOM.reportModalProcessed) DOM.reportModalProcessed.textContent = safeText(report.processed_records);
@@ -1255,6 +1264,11 @@
         if (DOM.reportModalStarted) DOM.reportModalStarted.textContent = safeText(formatReportDate(report.started_at));
         if (DOM.reportModalCompleted) DOM.reportModalCompleted.textContent = safeText(formatReportDate(report.completed_at));
         if (DOM.reportModalMessage) DOM.reportModalMessage.textContent = safeText(message);
+        if (DOM.reportModalDownload) {
+            DOM.reportModalDownload.disabled = !report.id;
+            DOM.reportModalDownload.dataset.reportId = report.id ?? '';
+            DOM.reportModalDownload.dataset.filename = report.filename ?? '';
+        }
     }
 
     function closeReportModal() {
@@ -1449,6 +1463,44 @@
         }
     }
 
+    async function downloadReport(reportId, filename) {
+        beginRequestLoading('در حال دانلود فایل');
+        try {
+            const res = await fetch(`/api/query-builder/reports/${encodeURIComponent(reportId)}/download`, {
+                method: 'GET',
+                credentials: 'include',
+                headers: {
+                    'Accept': 'application/octet-stream,application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                },
+            });
+
+            if (!res.ok) {
+                const errText = await res.text().catch(() => '');
+                let message = `HTTP ${res.status}`;
+                try {
+                    const errJson = JSON.parse(errText);
+                    message = errJson.message || message;
+                } catch (e) {
+                    if (errText) message = errText;
+                }
+                throw new Error(message);
+            }
+
+            const blob = await res.blob();
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = filename || `report_${reportId}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(blobUrl);
+        } finally {
+            endRequestLoading();
+        }
+    }
+
     function beginRequestLoading(message = 'در حال انجام عملیات') {
         State.requestLoadingCount += 1;
         if (DOM.requestLoadingText) {
@@ -1483,6 +1535,19 @@
 
         if (DOM.reportModalClose) {
             DOM.reportModalClose.addEventListener('click', closeReportModal);
+        }
+
+        if (DOM.reportModalDownload) {
+            DOM.reportModalDownload.addEventListener('click', async () => {
+                const reportId = DOM.reportModalDownload.dataset.reportId;
+                if (!reportId) return;
+
+                try {
+                    await downloadReport(reportId, DOM.reportModalDownload.dataset.filename || `report_${reportId}.xlsx`);
+                } catch (e) {
+                    showToast(e.message || 'خطا در دانلود فایل', 'error');
+                }
+            });
         }
 
         if (DOM.reportModal) {

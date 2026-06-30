@@ -47,7 +47,7 @@ class Report extends Model
     */
     public function q(): BelongsTo
     {
-        return $this->belongsTo(Query::class);
+        return $this->belongsTo(Query::class, 'query_id', 'id');
     }
 
     public function user(): BelongsTo

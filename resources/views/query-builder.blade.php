@@ -250,38 +250,60 @@
             <div id="report-modal-statusline" class="report-modal-statusline"></div>
             <div class="report-detail-grid">
                 <div class="report-detail-item">
-                    <div class="report-detail-label">id</div>
+                    <div class="report-detail-label">شناسه</div>
                     <div class="report-detail-value" id="report-modal-id">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">status</div>
+                    <div class="report-detail-label">شناسه کوئری</div>
+                    <div class="report-detail-value" id="report-modal-query-id">—</div>
+                </div>
+                <div class="report-detail-item">
+                    <div class="report-detail-label">نام کاربری</div>
+                    <div class="report-detail-value" id="report-modal-user-name">—</div>
+                </div>
+                <div class="report-detail-item">
+                    <div class="report-detail-label">نام فایل</div>
+                    <div class="report-detail-value" id="report-modal-filename">—</div>
+                </div>
+                <div class="report-detail-item">
+                    <div class="report-detail-label">وضعیت</div>
                     <div class="report-detail-value" id="report-modal-status">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">total_records</div>
+                    <div class="report-detail-label">تعداد کل رکوردها</div>
                     <div class="report-detail-value" id="report-modal-total">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">processed_records</div>
+                    <div class="report-detail-label">رکوردهای پردازش شده</div>
                     <div class="report-detail-value" id="report-modal-processed">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">file_size</div>
+                    <div class="report-detail-label">سایز فایل</div>
                     <div class="report-detail-value" id="report-modal-size">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">started_at</div>
+                    <div class="report-detail-label">زمان شروع</div>
                     <div class="report-detail-value" id="report-modal-started">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">completed_at</div>
+                    <div class="report-detail-label">زمان پایان</div>
                     <div class="report-detail-value" id="report-modal-completed">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">message</div>
+                    <div class="report-detail-label">پیام</div>
                     <div class="report-detail-value" id="report-modal-message">—</div>
                 </div>
             </div>
+        </div>
+        <div class="report-modal-footer">
+            <button type="button" id="report-modal-download" class="btn btn-download">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                دانلود
+            </button>
         </div>
     </div>
 </div>

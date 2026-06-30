@@ -441,6 +441,13 @@ body {
     word-break: break-word;
 }
 
+.report-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    border-top: 1px solid var(--border);
+}
+
 .condition-logic.is-hidden {
     display: none;
 }
@@ -739,6 +746,16 @@ body {
     border-color: rgba(63,185,80,.3);
 }
 .btn-secondary:not(:disabled):hover { background: rgba(63,185,80,.2); }
+
+.btn-download {
+    background: rgba(56,139,253,.14);
+    color: #7db7ff;
+    border-color: rgba(56,139,253,.36);
+}
+.btn-download:not(:disabled):hover {
+    background: rgba(56,139,253,.24);
+    color: #a6d0ff;
+}
 
 .btn-ghost {
     background: transparent;

@@ -9,6 +9,10 @@ use App\Services\QueryBuilderService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use OpenSpout\Common\Exception\InvalidArgumentException;
+use OpenSpout\Common\Exception\IOException;
+use OpenSpout\Common\Exception\UnsupportedTypeException;
+use OpenSpout\Writer\Exception\WriterNotOpenedException;
 use Rap2hpoutre\FastExcel\FastExcel;
 use ZipArchive;
 
@@ -30,65 +34,79 @@ class GenerateReport implements ShouldQueue
 
     /**
      * Execute the job.
+     * @throws \Exception
      */
     public function handle(): void
     {
-        $this->report->update([
-            'status' => ReportStatusEnum::PROCESSING,
-            'started_at' => now(),
-        ]);
+        try {
+            $this->report->update([
+                'status' => ReportStatusEnum::PROCESSING,
+                'started_at' => now(),
+            ]);
+            event(new ReportEvent($this->report));
 
-        event(new ReportEvent($this->report));
+            $filenameWithoutExtension = 'report_' . uniqid() . '_' . now()->format('Ymd_His');
+            $path = storage_path('app/tmp/' . $filenameWithoutExtension);
 
-        $filenameWithoutExtension = 'report_'.uniqid().'_'. now()->format('Ymd_His');
-        $path = storage_path('app/tmp/' . $filenameWithoutExtension);
-        $extension = 'xlsx';
-        $excelPath = $path.'.'.$extension;
+            $extension = 'xlsx';
+            $excelPath = $path . '.' . $extension;
 
-        Log::info('$excelPath '.$excelPath);
+            Log::info('$excelPath ' . $excelPath);
 
-        $rows = $this->service->exportRows($this->report->query);
+            $rows = $this->service->exportRows($this->report->query, $this->report);
 
-        Log::info('$rows: '.json_encode($rows));
+            Log::info('$rows: ' . json_encode($rows));
 
-        (new FastExcel($rows))->export($excelPath);
+            (new FastExcel($rows))->export($excelPath);
 
-        $fileSize = filesize($excelPath);
+            $fileSize = filesize($excelPath);
 
-        Log::info('$fileSize ', [$fileSize, $this->mb($fileSize)]);
+            Log::info('$fileSize ', [$fileSize, $this->mb($fileSize)]);
 
-        if ($this->mb($fileSize) >= 1) {
-            $extension = 'zip';
+            if ($this->mb($fileSize) >= 1) {
+                $extension = 'zip';
 
-            $zip = new ZipArchive();
+                $zip = new ZipArchive();
 
-            $zipPath = $path.'.'.$extension;
+                $zipPath = $path . '.' . $extension;
 
-            Log::info('$zipPath '.$zipPath);
+                Log::info('$zipPath ' . $zipPath);
 
-            if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
+                if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
 
-                Log::info('CreateZIP '.$zipPath);
+                    Log::info('CreateZIP ' . $zipPath);
 
-                $zip->addFile($excelPath, basename($excelPath));
+                    $zip->addFile($excelPath, basename($excelPath));
 
-                $zip->close();
+                    $zip->close();
 
-                clearstatcache(true, $zipPath);
+                    clearstatcache(true, $zipPath);
 
-                $fileSize = filesize($zipPath);
+                    $fileSize = filesize($zipPath);
+                }
             }
+
+            $this->report->update([
+                'status' => ReportStatusEnum::COMPLETED,
+                'completed_at' => now(),
+                'processed_records' => $this->report->total_records,
+                'filename' => $filenameWithoutExtension . '.' . $extension,
+                'file_path' => $path . '.' . $extension,
+                'file_size' => $fileSize,
+            ]);
+
+            event(new ReportEvent($this->report));
+
+        } catch (\Throwable $e) {
+
+            $this->report->update([
+                'status' => ReportStatusEnum::FAILED,
+                'error_message' => $e->getMessage(),
+            ]);
+            event(new ReportEvent($this->report));
+
+            throw new \Exception($e->getMessage(), $e->getCode(),  $e);
         }
-
-        $this->report->update([
-            'status' => ReportStatusEnum::COMPLETED,
-            'completed_at' => now(),
-            'filename' => $filenameWithoutExtension. '.'.$extension,
-            'file_path' => $path. '.'.$extension,
-            'file_size' => $fileSize,
-        ]);
-
-        event(new ReportEvent($this->report));
     }
 
     private function mb(int $fileSize): int

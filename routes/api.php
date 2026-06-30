@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\QueryBuilderController;
 use App\Http\Controllers\ReportController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -17,8 +18,11 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum'])->prefix('query-builder')->name('query-builder.')->group(function () {
 
 
-    Route::prefix('report')->name('report.')->group(function () {
+    Route::prefix('reports')->name('report.')->group(function () {
+        Route::get('/', [ReportController::class, 'list'])->name('list');
+        Route::post('notify/{id}', [ReportController::class, 'notify'])->name('notify');
         Route::post('generate', [ReportController::class, 'generate'])->name('generate');
+        Route::get('/{id}/download', [ReportController::class, 'download'])->name('download');
         Route::get('/{id}', [ReportController::class, 'show'])->name('show');
     });
 
@@ -42,4 +46,9 @@ Route::middleware(['auth:sanctum'])->prefix('query-builder')->name('query-builde
     // saved queries for the current user
     Route::get('saved', [QueryBuilderController::class, 'saved'])
         ->name('saved');
+});
+
+
+Route::post('/broadcasting/auth', function (Request $request) {
+    return Broadcast::auth($request);
 });

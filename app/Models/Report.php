@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * @property-read int $id
+ * @property-read int $user_id
  * @property-read ReportStatusEnum $status
+ * @property-read  string $file_path
  * @property-read  $created_at
  * @property-read array $query
  */

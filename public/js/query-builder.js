@@ -837,7 +837,7 @@
 
             setLoading(true, 'export');
             try {
-                const res = await apiFetch('POST', '/api/query-builder/report/generate', { query: dsl });
+                const res = await apiFetch('POST', '/api/query-builder/reports/generate', { query: dsl });
 
                 showToast(res.message || 'درخواست ثبت شد', 'success');
             } catch (e) {

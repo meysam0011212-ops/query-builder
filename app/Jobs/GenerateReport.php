@@ -38,7 +38,7 @@ class GenerateReport implements ShouldQueue
         ]);
 
         // TODO: raise a broadcast to inform the user, the process as been began
-        $filenameWithoutExtension = 'report_'. now()->format('Ymd_His');
+        $filenameWithoutExtension = 'report_'.uniqid().'_'. now()->format('Ymd_His');
         $path = storage_path('app/tmp/' . $filenameWithoutExtension);
         $extension = 'xlsx';
         $excelPath = $path.'.'.$extension;

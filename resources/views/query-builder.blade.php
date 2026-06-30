@@ -8,10 +8,47 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/query-builder.css') }}">
+    <script src="https://js.pusher.com/8.4.0/pusher.min.js"></script>
+    <script>
+
+        // Enable pusher logging - don't include this in production
+        Pusher.logToConsole = true;
+
+        var pusher = new Pusher('a7651640835f79aa963a', {
+            cluster: 'ap2',
+            authEndpoint: '/broadcasting/auth',
+            auth: {
+                headers: {
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                }
+            }
+        });
+
+        // Function to subscribe to a specific report
+        function subscribeToReport(reportId) {
+            // Private channel (requires authentication)
+            const channel = pusher.subscribe(`private-reports.${reportId}`);
+
+            channel.bind('reports.update', function(data) {
+                console.log('Status update:', data);
+                alert('Received status: ' + data);
+            });
+
+            return channel;
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('ready mf');
+            const reportId = document.getElementById('reportId')?.value;
+            console.log('reportId:', reportId);
+            subscribeToReport(reportId);
+        }, false);
+    </script>
 </head>
 <body>
-
+<div id="sss"><input type="text" id="reportId" value="20"></div>
 <div id="app">
+
 
     <!-- Sidebar: Sources -->
     <aside id="sidebar">

@@ -10,11 +10,7 @@
     <link rel="stylesheet" href="{{ asset('css/query-builder.css') }}">
     <script src="https://js.pusher.com/8.4.0/pusher.min.js"></script>
     <script>
-
-        // Enable pusher logging - don't include this in production
-        Pusher.logToConsole = true;
-
-        var pusher = new Pusher('a7651640835f79aa963a', {
+        window.pusher = new Pusher('a7651640835f79aa963a', {
             cluster: 'ap2',
             authEndpoint: '/broadcasting/auth',
             auth: {
@@ -23,50 +19,62 @@
                 }
             }
         });
-
-        // Function to subscribe to a specific report
-        function subscribeToReport(reportId) {
-            // Private channel (requires authentication)
-            const channel = pusher.subscribe(`private-reports.${reportId}`);
-
-            channel.bind('reports.update', function(data) {
-                console.log('Status update:', data);
-                alert('Received status: ' + data);
-            });
-
-            return channel;
-        }
-
-        document.addEventListener('DOMContentLoaded', function () {
-            console.log('ready mf');
-            const reportId = document.getElementById('reportId')?.value;
-            console.log('reportId:', reportId);
-            subscribeToReport(reportId);
-        }, false);
     </script>
 </head>
 <body>
-<div id="sss"><input type="text" id="reportId" value="20"></div>
 <div id="app">
-
-
     <!-- Sidebar: Sources -->
     <aside id="sidebar">
-        <div class="sidebar-header">
-            <span class="sidebar-icon">⬡</span>
-            <h2>منابع داده</h2>
+        <div class="sidebar-tabs" role="tablist" aria-label="Sidebar views">
+            <button type="button" class="sidebar-tab is-active" data-sidebar-tab="builder" role="tab" aria-selected="true">منابع</button>
+            <button type="button" class="sidebar-tab" data-sidebar-tab="reports" role="tab" aria-selected="false">گزارش‌ها</button>
         </div>
-        <div id="source-list">
-            <div class="skeleton-loader"></div>
-            <div class="skeleton-loader"></div>
-            <div class="skeleton-loader"></div>
+
+        <div class="sidebar-panel is-active" data-sidebar-panel="builder" role="tabpanel">
+            <div class="sidebar-header">
+                <span class="sidebar-icon">⬡</span>
+                <h2>منابع داده</h2>
+            </div>
+            <div id="source-list">
+                <div class="skeleton-loader"></div>
+                <div class="skeleton-loader"></div>
+                <div class="skeleton-loader"></div>
+            </div>
+            <div class="sidebar-header sidebar-header-sub">
+                <span class="sidebar-icon">⌁</span>
+                <h2>کوئری‌های ذخیره‌شده</h2>
+            </div>
+            <div id="saved-query-list" class="saved-query-list">
+                <div class="saved-query-empty">هنوز کوئری ذخیره نشده است</div>
+            </div>
         </div>
-        <div class="sidebar-header sidebar-header-sub">
-            <span class="sidebar-icon">⌁</span>
-            <h2>کوئری‌های ذخیره‌شده</h2>
-        </div>
-        <div id="saved-query-list" class="saved-query-list">
-            <div class="saved-query-empty">هنوز کوئری ذخیره نشده است</div>
+
+        <div class="sidebar-panel" data-sidebar-panel="reports" role="tabpanel">
+            <div class="sidebar-panel-header">
+                <h2 class="sidebar-panel-title">گزارش‌ها</h2>
+                <button type="button" id="btn-refresh-reports" class="btn btn-ghost btn-sm" aria-label="بارگذاری مجدد گزارش‌ها">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                    تازه‌سازی
+                </button>
+            </div>
+            <div class="reports-table-wrap">
+                <table class="reports-table">
+                    <thead>
+                    <tr>
+                        <th>id</th>
+                        <th>query_name</th>
+                        <th>name</th>
+                        <th>filename</th>
+                        <th>status</th>
+                        <th>started_at</th>
+                        <th>completed_at</th>
+                    </tr>
+                    </thead>
+                    <tbody id="reports-tbody">
+                        <tr><td colspan="7" class="reports-table-empty">هنوز گزارشی بارگذاری نشده است</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </aside>
 
@@ -170,7 +178,7 @@
                         <span>مرتب‌سازی</span>
                     </div>
                 </div>
-                <div id="orderby-controls" style="display:none">
+                <div id="orderby-controls">
                     <label class="radio-group">
                         <input type="radio" name="order_dir" value="ASC" checked> صعودی
                     </label>
@@ -192,7 +200,7 @@
         </details>
 
         <!-- Results -->
-        <section id="results-section" style="display:none">
+        <section id="results-section">
             <div id="results-header">
                 <span id="results-count"></span>
                 <button id="btn-close-results" class="btn btn-ghost btn-sm">بستن</button>
@@ -212,6 +220,68 @@
     </main>
 
 </div><!-- /#app -->
+
+<div id="request-loading-overlay" class="request-loading-overlay" aria-live="polite" aria-hidden="true">
+    <div class="request-loading-card">
+        <svg class="request-loading-spinner" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9" opacity="0.25"></circle>
+            <path d="M21 12a9 9 0 0 0-9-9"></path>
+        </svg>
+        <span id="request-loading-text">در حال انجام عملیات</span>
+    </div>
+</div>
+
+<div id="report-modal" class="report-modal" aria-hidden="true">
+    <div class="report-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+        <div class="report-modal-header">
+            <div class="report-modal-title" id="report-modal-title">
+                <span id="report-modal-status-icon" class="report-status-icon"></span>
+                <span>وضعیت گزارش</span>
+            </div>
+            <button type="button" id="report-modal-close" class="btn btn-ghost btn-sm" aria-label="بستن">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                بستن
+            </button>
+        </div>
+        <div class="report-modal-body">
+            <div id="report-modal-statusline" class="report-modal-statusline"></div>
+            <div class="report-detail-grid">
+                <div class="report-detail-item">
+                    <div class="report-detail-label">id</div>
+                    <div class="report-detail-value" id="report-modal-id">—</div>
+                </div>
+                <div class="report-detail-item">
+                    <div class="report-detail-label">status</div>
+                    <div class="report-detail-value" id="report-modal-status">—</div>
+                </div>
+                <div class="report-detail-item">
+                    <div class="report-detail-label">total_records</div>
+                    <div class="report-detail-value" id="report-modal-total">—</div>
+                </div>
+                <div class="report-detail-item">
+                    <div class="report-detail-label">processed_records</div>
+                    <div class="report-detail-value" id="report-modal-processed">—</div>
+                </div>
+                <div class="report-detail-item">
+                    <div class="report-detail-label">file_size</div>
+                    <div class="report-detail-value" id="report-modal-size">—</div>
+                </div>
+                <div class="report-detail-item">
+                    <div class="report-detail-label">started_at</div>
+                    <div class="report-detail-value" id="report-modal-started">—</div>
+                </div>
+                <div class="report-detail-item">
+                    <div class="report-detail-label">completed_at</div>
+                    <div class="report-detail-value" id="report-modal-completed">—</div>
+                </div>
+                <div class="report-detail-item">
+                    <div class="report-detail-label">message</div>
+                    <div class="report-detail-value" id="report-modal-message">—</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
 <!-- Templates (hidden) -->
 <template id="tpl-source-card">
@@ -265,7 +335,7 @@
 <template id="tpl-condition-row">
     <div class="condition-row" data-index="">
         <div class="condition-row-inner">
-            <select class="select-logic condition-logic" style="display:none">
+            <select class="select-logic condition-logic is-hidden">
                 <option value="AND">AND</option>
                 <option value="OR">OR</option>
             </select>

@@ -36,7 +36,7 @@ class ReportController extends Controller
 
     public function list(Request $request)
     {
-        return ReportResource::collection($this->reportService->listByUser($request->user()->id));
+        return ReportResource::collection($this->reportService->all());
     }
 
     public function download(string $id)

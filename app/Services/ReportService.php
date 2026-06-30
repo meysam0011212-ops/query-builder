@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Report;
+use Illuminate\Database\Eloquent\Collection;
 
 class ReportService
 {
@@ -10,10 +11,19 @@ class ReportService
     {
     }
 
-    public function listByUser(string $id): \Illuminate\Database\Eloquent\Collection
+    public function listByUser(string $id): Collection
     {
         return $this->report->query()
             ->where('user_id', $id)
+            ->orderBy('id', 'desc')
+            ->get()
+        ;
+    }
+
+    public function all(): Collection
+    {
+        return $this->report->query()
+            ->with(['q', 'user'])
             ->orderBy('id', 'desc')
             ->get()
         ;

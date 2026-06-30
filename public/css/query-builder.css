@@ -55,15 +55,19 @@ body {
    Layout
    ============================================================ */
 #app {
-    display: grid;
-    grid-template-columns: 260px 1fr;
-    height: 100vh;
+    display: flex;
+    align-items: stretch;
+    min-height: 100vh;
 }
 
 /* ============================================================
    Sidebar
    ============================================================ */
 #sidebar {
+    flex: 0 0 420px;
+    width: 420px;
+    max-width: 420px;
+    min-height: 0;
     background: var(--bg-surface);
     border-left: 1px solid var(--border);
     display: flex;
@@ -88,7 +92,8 @@ body {
 }
 
 #source-list {
-    flex: 1;
+    flex: 1 1 0;
+    min-height: 0;
     overflow-y: auto;
     padding: 10px;
     display: flex;
@@ -216,6 +221,218 @@ body {
     gap: 3px;
 }
 
+.sidebar-tabs {
+    display: flex;
+    gap: 8px;
+    padding: 16px 16px 0;
+}
+
+.sidebar-tab {
+    flex: 1 1 0;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.04);
+    color: inherit;
+    border-radius: 8px 8px 0 0;
+    padding: 10px 12px;
+    cursor: pointer;
+    font: inherit;
+}
+
+.sidebar-tab.is-active {
+    background: rgba(255, 255, 255, 0.1);
+    border-bottom-color: transparent;
+}
+
+.sidebar-panel {
+    display: none;
+    padding: 0 16px 16px;
+}
+
+.sidebar-panel.is-active {
+    display: block;
+}
+
+.sidebar-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 12px 0;
+}
+
+.sidebar-panel-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.reports-table-wrap {
+    overflow: auto;
+    max-height: calc(100vh - 210px);
+}
+
+.reports-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.reports-table th,
+.reports-table td {
+    padding: 10px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: right;
+    vertical-align: top;
+    white-space: nowrap;
+}
+
+.reports-table th {
+    position: sticky;
+    top: 0;
+    background: var(--bg-surface);
+    z-index: 1;
+}
+
+.reports-table-empty {
+    padding: 16px;
+    color: var(--text-muted);
+}
+
+.report-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.report-status.is-pending { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+.report-status.is-processing { background: rgba(59, 130, 246, 0.16); color: #60a5fa; }
+.report-status.is-completed { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+.report-status.is-cancelled { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+
+.request-loading-overlay,
+.report-modal {
+    position: fixed;
+    inset: 0;
+}
+
+.request-loading-overlay {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(3, 6, 14, 0.62);
+    backdrop-filter: blur(4px);
+    z-index: 10010;
+}
+
+.request-loading-overlay.is-visible {
+    display: flex;
+}
+
+.request-loading-card {
+    min-width: 220px;
+    padding: 18px 20px;
+    border-radius: 10px;
+    background: rgba(14, 18, 28, 0.95);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.32);
+}
+
+.request-loading-spinner,
+.report-status-icon.is-spinning svg {
+    animation: qb-spin 0.9s linear infinite;
+}
+
+@keyframes qb-spin {
+    to { transform: rotate(360deg); }
+}
+
+.report-modal {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(3, 6, 14, 0.68);
+    z-index: 10000;
+}
+
+.report-modal.is-visible {
+    display: flex;
+}
+
+.report-modal-dialog {
+    width: min(720px, 100%);
+    max-height: min(90vh, 860px);
+    overflow: auto;
+    border-radius: 12px;
+    background: var(--bg-surface);
+    color: inherit;
+    box-shadow: 0 22px 70px rgba(0, 0, 0, 0.35);
+}
+
+.report-modal-header,
+.report-modal-body,
+.report-modal-footer {
+    padding: 16px 18px;
+}
+
+.report-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.report-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.report-modal-statusline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.report-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.report-detail-item {
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.report-detail-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.report-detail-value {
+    font-size: 13px;
+    line-height: 1.5;
+    word-break: break-word;
+}
+
+.condition-logic.is-hidden {
+    display: none;
+}
+
 /* Column Chip */
 .column-chip {
     display: flex;
@@ -253,6 +470,8 @@ body {
    Main Canvas
    ============================================================ */
 #canvas {
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -454,7 +673,7 @@ body {
    ORDER BY Controls
    ============================================================ */
 #orderby-controls {
-    display: flex;
+    display: none;
     gap: 16px;
     margin-top: 10px;
     padding-top: 10px;
@@ -634,7 +853,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     border-top: 1px solid var(--border);
     background: var(--bg-surface);
     max-height: 320px;
-    display: flex;
+    display: none;
     flex-direction: column;
 }
 
@@ -764,3 +983,52 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+
+@media (max-width: 1200px) {
+    #sidebar {
+        flex-basis: 360px;
+        width: 360px;
+        max-width: 360px;
+    }
+}
+
+@media (max-width: 960px) {
+    body {
+        height: auto;
+        overflow: auto;
+    }
+
+    #app {
+        flex-direction: column;
+        min-height: 100vh;
+        height: auto;
+        overflow: visible;
+    }
+
+    #sidebar {
+        width: 100%;
+        max-width: none;
+        flex-basis: auto;
+    }
+
+    #canvas {
+        min-width: 0;
+        overflow: visible;
+    }
+
+    #builder {
+        overflow: visible;
+    }
+
+    #results-section {
+        max-height: none;
+    }
+
+    .reports-table-wrap {
+        max-height: none;
+    }
+
+    .report-detail-grid {
+        grid-template-columns: 1fr;
+    }
+}

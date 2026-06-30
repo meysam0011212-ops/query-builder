@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enum\ReportStatusEnum;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property-read int $id
@@ -39,4 +40,17 @@ class Report extends Model
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
     ];
+
+    /*
+
+    */
+    public function q(): BelongsTo
+    {
+        return $this->belongsTo(Query::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 }

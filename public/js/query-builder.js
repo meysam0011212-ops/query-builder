@@ -50,6 +50,7 @@
         btnExport:        $('btn-export'),
         btnReset:         $('btn-reset'),
         btnCloseResults:  $('btn-close-results'),
+        btnRefreshReports: $('btn-refresh-reports'),
         dslPreview:       $('dsl-preview'),
         resultsSection:   $('results-section'),
         resultsThead:     $('results-thead'),
@@ -57,6 +58,21 @@
         resultsCount:     $('results-count'),
         toast:            $('toast'),
         resultsPagination: $('results-pagination'),
+        reportsTbody:     $('reports-tbody'),
+        requestLoadingOverlay: $('request-loading-overlay'),
+        requestLoadingText: $('request-loading-text'),
+        reportModal:      $('report-modal'),
+        reportModalClose:  $('report-modal-close'),
+        reportModalStatusIcon: $('report-modal-status-icon'),
+        reportModalStatusline: $('report-modal-statusline'),
+        reportModalId:     $('report-modal-id'),
+        reportModalStatus: $('report-modal-status'),
+        reportModalTotal:  $('report-modal-total'),
+        reportModalProcessed: $('report-modal-processed'),
+        reportModalSize:   $('report-modal-size'),
+        reportModalStarted: $('report-modal-started'),
+        reportModalCompleted: $('report-modal-completed'),
+        reportModalMessage: $('report-modal-message'),
     };
 
     // =========================================================
@@ -68,6 +84,11 @@
         perPage: 500,
         lastPage: 1,
     };
+
+    State.reports = [];
+    State.activeReportId = null;
+    State.activeReportChannel = null;
+    State.requestLoadingCount = 0;
 
     // =========================================================
     // Templates
@@ -90,7 +111,7 @@
     // =========================================================
     async function init() {
         try {
-            const res  = await apiFetch('GET', '/api/query-builder/sources');
+            const res  = await apiFetch('GET', '/api/query-builder/sources', null, 'در حال دریافت منابع');
             State.sources   = res.sources;
             State.operators = res.metadata.operators;
             State.joinTypes = res.metadata.join_types;
@@ -102,6 +123,10 @@
 
         await loadSavedQueries().catch(() => {
             showToast('خطا در دریافت کوئری‌های ذخیره‌شده', 'error');
+        });
+
+        await loadReports().catch(() => {
+            showToast('خطا در دریافت گزارش‌ها', 'error');
         });
 
         bindGlobalEvents();
@@ -166,7 +191,7 @@
     }
 
     async function loadSavedQueries() {
-        const res = await apiFetch('GET', '/api/query-builder/saved');
+        const res = await apiFetch('GET', '/api/query-builder/saved', null, 'در حال دریافت کوئری‌ها');
         State.savedQueries = res.data || [];
         renderSavedQueries();
     }
@@ -483,12 +508,14 @@
             // Logic (AND/OR) — فقط از شرط دوم به بعد
             const logicSel = row.querySelector('.select-logic');
             if (i > 0) {
-                logicSel.style.display = '';
+                logicSel.classList.remove('is-hidden');
                 logicSel.value = cond.logic || 'AND';
                 logicSel.addEventListener('change', () => {
                     State.conditions[i].logic = logicSel.value;
                     updateDslPreview();
                 });
+            } else {
+                logicSel.classList.add('is-hidden');
             }
 
             // Drop area برای ستون
@@ -835,15 +862,25 @@
             const dsl = buildDsl();
             if (!dsl) return;
 
-            setLoading(true, 'export');
+            setButtonLoading(DOM.btnExport, true);
             try {
-                const res = await apiFetch('POST', '/api/query-builder/reports/generate', { query: dsl });
+                const res = await apiFetch('POST', '/api/query-builder/reports/generate', { query: dsl }, 'در حال ثبت گزارش');
+                const report = normalizeReportRecord(res.data || res.report || res);
 
-                showToast(res.message || 'درخواست ثبت شد', 'success');
+                if (!report || report.id === null || report.id === undefined) {
+                    throw new Error('پاسخ گزارش معتبر نیست');
+                }
+
+                State.activeReportId = report.id;
+                openReportModal(report, true);
+                subscribeToReport(report.id);
+                upsertReport(report);
+                renderReports();
+                showToast(res.message || 'گزارش در صف پردازش قرار گرفت', 'success');
             } catch (e) {
                 showToast(e.message || 'خطا در خروجی Excel', 'error');
             } finally {
-                setLoading(false, 'export');
+                setButtonLoading(DOM.btnExport, false);
             }
         });
 
@@ -851,9 +888,19 @@
             const dsl = buildDsl();
             if (!dsl) return;
 
-            setLoading(true, 'save');
+            const defaultTitle = suggestQueryTitle(dsl);
+            const title = window.prompt('عنوان کوئری را وارد کنید', defaultTitle);
+            if (title === null) return;
+
+            const trimmedTitle = title.trim();
+            if (!trimmedTitle) {
+                showToast('عنوان کوئری الزامی است', 'error');
+                return;
+            }
+
+            setButtonLoading(DOM.btnSave, true);
             try {
-                const res = await apiFetch('POST', '/api/query-builder/save', { query: dsl });
+                const res = await apiFetch('POST', '/api/query-builder/save', { query: dsl, title: trimmedTitle }, 'در حال ذخیره کوئری');
                 const savedQuery = res.data;
 
                 if (savedQuery) {
@@ -869,7 +916,7 @@
             } catch (e) {
                 showToast(e.message || 'خطا در ذخیره کوئری', 'error');
             } finally {
-                setLoading(false, 'save');
+                setButtonLoading(DOM.btnSave, false);
             }
         });
 
@@ -893,27 +940,33 @@
         DOM.btnCloseResults.addEventListener('click', () => {
             DOM.resultsSection.style.display = 'none';
         });
+
+        if (DOM.btnRefreshReports) {
+            DOM.btnRefreshReports.addEventListener('click', () => loadReports());
+        }
     }
 
-    function setLoading(on, target = 'run') {
-        const labels = {
-            run: 'اجرای کوئری',
-            export: 'خروجی Excel',
-            save: 'ذخیره کوئری',
-        };
-        const btn = target === 'export' ? DOM.btnExport : target === 'save' ? DOM.btnSave : DOM.btnRun;
+    function setButtonLoading(btn, on) {
+        if (!btn) return;
+
+        if (!btn.dataset.originalHtml) {
+            btn.dataset.originalHtml = btn.innerHTML;
+        }
+
         btn.disabled = on;
-        btn.textContent = on ? '...' : labels[target];
+        btn.innerHTML = on
+            ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="request-loading-spinner"><circle cx="12" cy="12" r="9" opacity="0.25"></circle><path d="M21 12a9 9 0 0 0-9-9"></path></svg> در حال انجام'
+            : btn.dataset.originalHtml;
     }
 
     async function fetchResults(dsl) {
-        setLoading(true);
+        setButtonLoading(DOM.btnRun, true);
         try {
             const res = await apiFetch('POST', '/api/query-builder/execute?time='+Date.now(), {
                 query: dsl,
                 page: State.results.page,
                 per_page: State.results.perPage,
-            });
+            }, 'در حال اجرای کوئری');
 
             State.results.rows = res.data || [];
             State.results.total = res.total || 0;
@@ -926,7 +979,7 @@
         } catch (e) {
             showToast(e.message || 'خطا در اجرای کوئری', 'error');
         } finally {
-            setLoading(false);
+            setButtonLoading(DOM.btnRun, false);
         }
     }
 
@@ -1024,6 +1077,251 @@
     }
 
     // =========================================================
+    // Reports
+    // =========================================================
+    async function loadReports() {
+        const res = await apiFetch('GET', '/api/query-builder/reports', null, 'در حال دریافت گزارش‌ها');
+        const reports = extractReportList(res);
+        State.reports = reports.map(normalizeReportRecord).filter(report => report && report.id !== null && report.id !== undefined);
+        renderReports();
+        syncActiveReport(State.activeReportId);
+    }
+
+    function extractReportList(res) {
+        if (Array.isArray(res)) return res;
+        if (Array.isArray(res?.data)) return res.data;
+        if (Array.isArray(res?.reports)) return res.reports;
+        if (Array.isArray(res?.data?.data)) return res.data.data;
+        return [];
+    }
+
+    function normalizeReportRecord(report) {
+        if (!report || typeof report !== 'object') return null;
+
+        return {
+            ...report,
+            id: report.id ?? report.report_id ?? report.uuid ?? null,
+            query_name: report.query_name ?? report.q?.name ?? report.q?.title ?? report.q?.query_name ?? '—',
+            name: report.name ?? report.user?.name ?? report.user_name ?? '—',
+            filename: report.filename ?? report.file_name ?? '—',
+            status: report.status ?? 'pending',
+            started_at: report.started_at ?? report.startedAt ?? null,
+            completed_at: report.completed_at ?? report.completedAt ?? null,
+            total_records: report.total_records ?? report.totalRecords ?? 0,
+            processed_records: report.processed_records ?? report.processedRecords ?? 0,
+            file_size: report.file_size ?? report.fileSize ?? null,
+            message: report.message ?? report.error_message ?? report.errorMessage ?? null,
+        };
+    }
+
+    function upsertReport(reportLike) {
+        const report = normalizeReportRecord(reportLike);
+        if (!report || report.id === null || report.id === undefined) return;
+
+        const index = State.reports.findIndex(item => String(item.id) === String(report.id));
+        if (index >= 0) {
+            State.reports[index] = { ...State.reports[index], ...report };
+        } else {
+            State.reports.unshift(report);
+        }
+    }
+
+    function renderReports() {
+        if (!DOM.reportsTbody) return;
+
+        DOM.reportsTbody.innerHTML = '';
+
+        if (!State.reports.length) {
+            DOM.reportsTbody.innerHTML = '<tr><td colspan="7" style="padding:16px;color:var(--text-muted, #9ca3af)">هنوز گزارشی ثبت نشده است</td></tr>';
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+        State.reports.forEach(report => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${escapeHtml(report.id)}</td>
+                <td>${escapeHtml(report.query_name)}</td>
+                <td>${escapeHtml(report.name)}</td>
+                <td>${escapeHtml(report.filename)}</td>
+                <td><span class="report-status ${statusClass(report.status)}">${statusIconInline(report.status)} ${escapeHtml(report.status)}</span></td>
+                <td>${escapeHtml(formatReportDate(report.started_at))}</td>
+                <td>${escapeHtml(formatReportDate(report.completed_at))}</td>
+            `;
+            tr.addEventListener('click', () => {
+                State.activeReportId = report.id;
+                openReportModal(report, true);
+                subscribeToReport(report.id);
+            });
+            frag.appendChild(tr);
+        });
+
+        DOM.reportsTbody.appendChild(frag);
+    }
+
+    function syncActiveReport(reportId) {
+        if (reportId === null || reportId === undefined) return;
+        const report = State.reports.find(item => String(item.id) === String(reportId));
+        if (report) {
+            openReportModal(report);
+        }
+    }
+
+    function subscribeToReport(reportId) {
+        if (!window.pusher || !reportId) return;
+
+        const channelName = `private-reports.${reportId}`;
+        if (State.activeReportChannel && State.activeReportChannel.name === channelName) return;
+
+        if (State.activeReportChannel) {
+            try {
+                State.activeReportChannel.unbind_all();
+                window.pusher.unsubscribe(State.activeReportChannel.name);
+            } catch (e) {
+                // ignore stale channel teardown
+            }
+        }
+
+        const channel = window.pusher.subscribe(channelName);
+        State.activeReportChannel = channel;
+        State.activeReportId = reportId;
+
+        const handleUpdate = payload => {
+            const report = normalizeReportRecord(payload?.report || payload?.data || payload);
+            if (!report) return;
+
+            upsertReport(report);
+            renderReports();
+            if (String(report.id) === String(State.activeReportId)) {
+                openReportModal(report);
+            }
+        };
+
+        channel.bind('reports.update', handleUpdate);
+        channel.bind('ReportEvent', handleUpdate);
+        channel.bind('App\\Events\\ReportEvent', handleUpdate);
+    }
+
+    function openReportModal(reportLike, force = false) {
+        const report = normalizeReportRecord(reportLike);
+        if (!report) return;
+
+        if (!force && DOM.reportModal.dataset.dismissed === 'true' && String(State.activeReportId) === String(report.id)) {
+            return;
+        }
+
+        DOM.reportModal.dataset.dismissed = 'false';
+        DOM.reportModal.classList.add('is-visible');
+        DOM.reportModal.setAttribute('aria-hidden', 'false');
+
+        const status = String(report.status || 'pending').toLowerCase();
+        const label = reportStatusLabel(status);
+        const message = report.message || reportStatusMessage(status);
+
+        if (DOM.reportModalStatusIcon) {
+            DOM.reportModalStatusIcon.className = `report-status-icon ${status === 'pending' || status === 'processing' ? 'is-spinning' : ''}`;
+            DOM.reportModalStatusIcon.innerHTML = statusIconInline(status);
+        }
+
+        if (DOM.reportModalStatusline) {
+            DOM.reportModalStatusline.innerHTML = `
+                <span class="report-status ${statusClass(status)}">${statusIconInline(status)} ${escapeHtml(label)}</span>
+            `;
+        }
+
+        if (DOM.reportModalId) DOM.reportModalId.textContent = safeText(report.id);
+        if (DOM.reportModalStatus) DOM.reportModalStatus.textContent = safeText(label);
+        if (DOM.reportModalTotal) DOM.reportModalTotal.textContent = safeText(report.total_records);
+        if (DOM.reportModalProcessed) DOM.reportModalProcessed.textContent = safeText(report.processed_records);
+        if (DOM.reportModalSize) DOM.reportModalSize.textContent = safeText(formatFileSize(report.file_size));
+        if (DOM.reportModalStarted) DOM.reportModalStarted.textContent = safeText(formatReportDate(report.started_at));
+        if (DOM.reportModalCompleted) DOM.reportModalCompleted.textContent = safeText(formatReportDate(report.completed_at));
+        if (DOM.reportModalMessage) DOM.reportModalMessage.textContent = safeText(message);
+    }
+
+    function closeReportModal() {
+        DOM.reportModal.classList.remove('is-visible');
+        DOM.reportModal.setAttribute('aria-hidden', 'true');
+        DOM.reportModal.dataset.dismissed = 'true';
+    }
+
+    function reportStatusLabel(status) {
+        const map = {
+            pending: 'در انتظار',
+            processing: 'در حال پردازش',
+            completed: 'تکمیل شد',
+            cancelled: 'لغو شد',
+        };
+        return map[status] || status || '—';
+    }
+
+    function reportStatusMessage(status) {
+        const map = {
+            pending: 'گزارش ثبت شده و در صف انتظار است.',
+            processing: 'گزارش در حال تولید است.',
+            completed: 'فایل نهایی آماده شده است.',
+            cancelled: 'روند تولید گزارش متوقف شد.',
+        };
+        return map[status] || '—';
+    }
+
+    function statusClass(status) {
+        return `is-${String(status || 'pending').toLowerCase()}`;
+    }
+
+    function statusIconInline(status) {
+        const normalized = String(status || 'pending').toLowerCase();
+        if (normalized === 'completed') {
+            return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>';
+        }
+        if (normalized === 'cancelled') {
+            return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>';
+        }
+        return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" opacity="0.25"></circle><path d="M21 12a9 9 0 0 0-9-9"></path></svg>';
+    }
+
+    function formatReportDate(value) {
+        if (!value) return '—';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return new Intl.DateTimeFormat('fa-IR', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+        }).format(date);
+    }
+
+    function formatFileSize(value) {
+        if (value === null || value === undefined || value === '') return '—';
+        const size = Number(value);
+        if (!Number.isFinite(size)) return String(value);
+        if (size < 1024) return `${size} B`;
+        if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+        return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+        }[ch]));
+    }
+
+    function safeText(value) {
+        if (value === null || value === undefined || value === '') return '—';
+        return String(value);
+    }
+
+    function suggestQueryTitle(dsl) {
+        const from = dsl?.from ? getSourceLabel(dsl.from) : 'Query';
+        const selectCount = Array.isArray(dsl?.select) ? dsl.select.length : 0;
+        const suffix = selectCount ? `(${selectCount})` : '';
+        return `${from} ${suffix}`.trim();
+    }
+
+    // =========================================================
     // Helpers
     // =========================================================
     function getSourceLabel(sourceName) {
@@ -1074,7 +1372,7 @@
         el._timer = setTimeout(() => el.classList.remove('show'), 3500);
     }
 
-    async function apiFetch(method, url, body = null) {
+    async function apiFetch(method, url, body = null, loadingLabel = 'در حال انجام عملیات') {
         const opts = {
             method,
             credentials: 'include',
@@ -1086,41 +1384,71 @@
         };
         if (body) opts.body = JSON.stringify(body);
 
-        const res = await fetch(url, opts);
+        beginRequestLoading(loadingLabel);
+        try {
+            const res = await fetch(url, opts);
 
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.message || `HTTP ${res.status}`);
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.message || `HTTP ${res.status}`);
+            }
+
+            return await res.json();
+        } finally {
+            endRequestLoading();
         }
-
-        return res.json();
     }
 
     async function downloadFile(url, body) {
-        const res = await fetch(url, {
-            method: 'POST',
-            credentials: 'include',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
-            },
-            body: JSON.stringify(body),
-        });
+        beginRequestLoading('در حال دانلود فایل');
+        try {
+            const res = await fetch(url, {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                },
+                body: JSON.stringify(body),
+            });
 
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.message || `HTTP ${res.status}`);
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.message || `HTTP ${res.status}`);
+            }
+
+            const blob     = await res.blob();
+            const blobUrl  = URL.createObjectURL(blob);
+            const a        = document.createElement('a');
+            a.href         = blobUrl;
+            a.download     = `query_result_${Date.now()}.xlsx`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(blobUrl);
+        } finally {
+            endRequestLoading();
         }
+    }
 
-        const blob     = await res.blob();
-        const blobUrl  = URL.createObjectURL(blob);
-        const a        = document.createElement('a');
-        a.href         = blobUrl;
-        a.download     = `query_result_${Date.now()}.xlsx`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(blobUrl);
+    function beginRequestLoading(message = 'در حال انجام عملیات') {
+        State.requestLoadingCount += 1;
+        if (DOM.requestLoadingText) {
+            DOM.requestLoadingText.textContent = message;
+        }
+        if (DOM.requestLoadingOverlay) {
+            DOM.requestLoadingOverlay.classList.add('is-visible');
+            DOM.requestLoadingOverlay.setAttribute('aria-hidden', 'false');
+        }
+    }
+
+    function endRequestLoading() {
+        State.requestLoadingCount = Math.max(0, State.requestLoadingCount - 1);
+        if (State.requestLoadingCount > 0) return;
+        if (DOM.requestLoadingOverlay) {
+            DOM.requestLoadingOverlay.classList.remove('is-visible');
+            DOM.requestLoadingOverlay.setAttribute('aria-hidden', 'true');
+        }
     }
 
     // =========================================================
@@ -1133,10 +1461,50 @@
         bindConditionControls();
         bindOrderbyZone();
         bindRunExport();
+        bindSidebarTabs();
+
+        if (DOM.reportModalClose) {
+            DOM.reportModalClose.addEventListener('click', closeReportModal);
+        }
+
+        if (DOM.reportModal) {
+            DOM.reportModal.addEventListener('click', event => {
+                if (event.target === DOM.reportModal) {
+                    closeReportModal();
+                }
+            });
+        }
 
         // پیش‌گیری از drop روی document
         document.addEventListener('dragover', e => e.preventDefault());
         document.addEventListener('drop',     e => e.preventDefault());
+    }
+
+    function bindSidebarTabs() {
+        const tabs = document.querySelectorAll('[data-sidebar-tab]');
+        const panels = document.querySelectorAll('[data-sidebar-panel]');
+
+        const activate = tabName => {
+            tabs.forEach(tab => {
+                const active = tab.dataset.sidebarTab === tabName;
+                tab.classList.toggle('is-active', active);
+                tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+
+            panels.forEach(panel => {
+                panel.classList.toggle('is-active', panel.dataset.sidebarPanel === tabName);
+            });
+
+            if (tabName === 'reports') {
+                loadReports().catch(() => {
+                    showToast('خطا در دریافت گزارش‌ها', 'error');
+                });
+            }
+        };
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => activate(tab.dataset.sidebarTab));
+        });
     }
 
     // =========================================================

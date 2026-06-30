@@ -1502,8 +1502,13 @@
         const tabs = document.querySelectorAll('[data-sidebar-tab]');
         const panels = document.querySelectorAll('[data-sidebar-panel]');
 
+        console.log('tabs', tabs);
+
         const activate = tabName => {
+            console.log('#########tabName', tabName);
+
             tabs.forEach(tab => {
+                console.log('tab2', tab);
                 const active = tab.dataset.sidebarTab === tabName;
                 tab.classList.toggle('is-active', active);
                 tab.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -1521,6 +1526,7 @@
         };
 
         tabs.forEach(tab => {
+            console.log('@@@@@@@@@@@@tab', tab);
             tab.addEventListener('click', () => activate(tab.dataset.sidebarTab));
         });
     }

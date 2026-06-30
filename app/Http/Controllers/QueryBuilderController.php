@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\QueryRequest;
+use App\Http\Requests\SaveQueryRequest;
 use App\Services\QueryBuilderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,10 +27,10 @@ class QueryBuilderController extends Controller
     // POST /api/query-builder/save
     // -------------------------------------------------------------------------
 
-    public function save(QueryRequest $request): JsonResponse
+    public function save(SaveQueryRequest $request): JsonResponse
     {
         try {
-            $query = $this->service->save($request->input('query'), $request->user()->id);
+            $query = $this->service->save($request->validated(), $request->user()->id);
 
             return response()->json([
                 'message' => 'کوئری با موفقیت ذخیره شد',

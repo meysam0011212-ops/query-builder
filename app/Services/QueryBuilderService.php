@@ -81,12 +81,12 @@ class QueryBuilderService
 
     public function save(array $dsl, int $userId): Query
     {
-        $this->validate($dsl);
+        $this->validate($dsl['query']);
 
         return Query::query()->create([
             'user_id'  => $userId,
-            'title'    => $this->buildTitle($dsl),
-            'query'    => $dsl,
+            'title'    => $dsl['title'],
+            'query'    => $dsl['query'],
             'sources'  => $this->getAvailableSources(),
             'metadata' => $this->getMetadata(),
         ]);

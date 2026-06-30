@@ -215,7 +215,7 @@ class QueryBuilderService
                     'rows' => $count,
                     'memory_mb' => round(memory_get_usage(true)/1024/1024, 2),
                 ]);
-                // TODO: raise a broadcast to inform the user, the number of the processed records
+//                 TODO: raise a broadcast to inform the user, the number of the processed records
             }
 
             $row['x'] = $count;

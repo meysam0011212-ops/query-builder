@@ -3,14 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\QueryRequest;
+use App\Http\Resources\ReportResource;
 use App\Services\QueryBuilderService;
+use App\Services\ReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
-    public function __construct(private readonly QueryBuilderService $service)
+    public function __construct(
+        private readonly QueryBuilderService $service,
+        private readonly ReportService $reportService,
+    )
     {
+    }
+
+    public function show(string $id)
+    {
+        return ReportResource::make($this->reportService->show($id));
     }
 
     public function generate(QueryRequest $request): JsonResponse

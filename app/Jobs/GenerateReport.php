@@ -47,35 +47,34 @@ class GenerateReport implements ShouldQueue
 
         $rows = $this->service->exportRows($this->report->query);
 
-        $report = $this->report;
+        Log::info('$rows: '.json_encode($rows));
 
-        (new FastExcel($rows))->export($excelPath, function ($row) use ($report) {
-//            Log::info('$saveProcessedRecords', ['x' => $row['x']]);
-            if ($row['x'] % 100 === 0) {
-                $report->update([
-                    'processed_records' => $row['x'],
-                ]);
-            }
-        });
+        (new FastExcel($rows))->export($excelPath);
 
         $fileSize = filesize($excelPath);
 
-        Log::info('$fileSize '.$fileSize);
+        Log::info('$fileSize ', [$fileSize, $this->mb($fileSize)]);
 
-        if ($this->mb($fileSize) > 20) {
+        if ($this->mb($fileSize) >= 1) {
             $extension = 'zip';
 
             $zip = new ZipArchive();
 
             $zipPath = $path.'.'.$extension;
 
+            Log::info('$zipPath '.$zipPath);
+
             if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
+
+                Log::info('CreateZIP '.$zipPath);
 
                 $zip->addFile($excelPath, basename($excelPath));
 
-                $fileSize = filesize($zipPath);
-
                 $zip->close();
+
+                clearstatcache(true, $zipPath);
+
+                $fileSize = filesize($zipPath);
             }
         }
 

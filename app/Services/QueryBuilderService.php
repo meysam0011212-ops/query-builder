@@ -8,6 +8,7 @@ use App\Jobs\GenerateReport;
 use App\Models\Query;
 use App\Models\Report;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -87,6 +88,10 @@ class QueryBuilderService
             $query = Query::query()
                 ->where('user_id', $userId)
                 ->find($queryId);
+
+            if (Gate::denies('update-query', $query)) {
+                abort(403);
+            }
 
             if ($query) {
                 $query->fill([

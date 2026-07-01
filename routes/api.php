@@ -41,7 +41,8 @@ Route::middleware(['auth:sanctum'])->prefix('query-builder')->name('query-builde
 
     // save the query
     Route::post('save', [QueryBuilderController::class, 'save'])
-        ->name('save');
+        ->name('save')
+    ;
 
     // saved queries for the current user
     Route::get('saved', [QueryBuilderController::class, 'saved'])

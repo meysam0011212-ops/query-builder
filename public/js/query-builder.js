@@ -76,6 +76,7 @@
         reportModalSize:   $('report-modal-size'),
         reportModalStarted: $('report-modal-started'),
         reportModalCompleted: $('report-modal-completed'),
+        reportModalTimeCalculation: $('report-modal-time-calculation'),
         reportModalMessage: $('report-modal-message'),
         reportModalDownload: $('report-modal-download'),
     };
@@ -1290,6 +1291,9 @@
         if (DOM.reportModalSize) DOM.reportModalSize.textContent = safeText(formatFileSize(report.file_size));
         if (DOM.reportModalStarted) DOM.reportModalStarted.textContent = safeText(formatReportDate(report.started_at));
         if (DOM.reportModalCompleted) DOM.reportModalCompleted.textContent = safeText(formatReportDate(report.completed_at));
+        if (DOM.reportModalTimeCalculation) {
+            DOM.reportModalTimeCalculation.textContent = safeText(formatReportDuration(report.started_at, report.completed_at, status));
+        }
         if (DOM.reportModalMessage) DOM.reportModalMessage.textContent = safeText(message);
         if (DOM.reportModalDownload) {
             DOM.reportModalDownload.disabled = !report.id;
@@ -1356,6 +1360,45 @@
         if (size < 1024) return `${size} B`;
         if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
         return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function formatReportDuration(startedAt, completedAt, status) {
+        if (String(status || '').toLowerCase() !== 'completed') return '—';
+        if (!startedAt || !completedAt) return '—';
+
+        const start = new Date(startedAt);
+        const end = new Date(completedAt);
+        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '—';
+
+        const diffSeconds = Math.max(0, Math.floor((end.getTime() - start.getTime()) / 1000));
+        return formatDurationSeconds(diffSeconds);
+    }
+
+    function formatDurationSeconds(totalSeconds) {
+        const duration = Math.max(0, Number(totalSeconds) || 0);
+        const units = [
+            { key: 'day', seconds: 86400, label: 'روز' },
+            { key: 'hour', seconds: 3600, label: 'ساعت' },
+            { key: 'minute', seconds: 60, label: 'دقیقه' },
+            { key: 'second', seconds: 1, label: 'ثانیه' },
+        ];
+
+        let remaining = duration;
+        const parts = [];
+
+        units.forEach(unit => {
+            const value = unit.seconds > 1 ? Math.floor(remaining / unit.seconds) : remaining;
+            if (value > 0 || (unit.key === 'second' && parts.length === 0)) {
+                parts.push(`${toPersianNumber(value)} ${unit.label}`);
+            }
+            remaining %= unit.seconds;
+        });
+
+        return parts.join(' و ');
+    }
+
+    function toPersianNumber(value) {
+        return new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(Number(value) || 0);
     }
 
     function escapeHtml(value) {

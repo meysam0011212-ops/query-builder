@@ -290,6 +290,10 @@
                     <div class="report-detail-value" id="report-modal-completed">—</div>
                 </div>
                 <div class="report-detail-item">
+                    <div class="report-detail-label">مدت زمان اجرا</div>
+                    <div class="report-detail-value" id="report-modal-time-calculation">—</div>
+                </div>
+                <div class="report-detail-item">
                     <div class="report-detail-label">پیام</div>
                     <div class="report-detail-value" id="report-modal-message">—</div>
                 </div>

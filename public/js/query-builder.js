@@ -1219,6 +1219,7 @@
         State.activeReportId = reportId;
 
         const handleUpdate = payload => {
+            console.log('handleUpdate', payload);
             const report = normalizeReportRecord(payload?.report || payload?.data || payload);
             if (!report) return;
 

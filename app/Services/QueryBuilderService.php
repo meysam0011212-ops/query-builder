@@ -108,7 +108,9 @@ class QueryBuilderService
                 'processed_records'    => 0,
             ]);
 
-            event(new ReportEvent($report));
+            $report = Report::query()->with(['user'])->find($report->id);
+
+            event(new ReportEvent($report->asDTO()));
 
             GenerateReport::dispatch($report);
 
@@ -211,15 +213,12 @@ class QueryBuilderService
         while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
             $count++;
 
-            if ($count % 10 === 0) {
-                Log::info('Export progress', [
-                    'rows' => $count,
-                    'memory_mb' => round(memory_get_usage(true)/1024/1024, 2),
-                ]);
+            if ($count % 10000 === 0) {
                 if ($report) {
                     $report->processed_records = $count;
                     $report->save();
-                    event(new ReportEvent($report));
+                    Log::info('Report Payload', ($report->asDTO()->toArray()));
+                    event(new ReportEvent($report->asDTO()));
                 }
             }
 
@@ -248,7 +247,7 @@ class QueryBuilderService
 
         $bindings = array_merge($bindings, $joinBindings, $whereBindings);
 
-        $sql = "SELECT COUNT(*) as total FROM {$from}";
+        $sql = "SELECT COUNT(*) as total FROM {$from} WHERE id > 0";
 
         if ($joinSql) {
             $sql .= " {$joinSql}";

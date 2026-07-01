@@ -27,7 +27,7 @@ class ReportController extends Controller
     {
 //        event(new MyEvent('hello world'));
         $report = Report::query()->findOrFail($id);
-        event(new ReportEvent($report));
+        event(new ReportEvent($report->asDTO()));
 
         return response()->json([
             'result' => 'ok',

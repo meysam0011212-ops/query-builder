@@ -43,7 +43,7 @@ class GenerateReport implements ShouldQueue
                 'status' => ReportStatusEnum::PROCESSING,
                 'started_at' => now(),
             ]);
-            event(new ReportEvent($this->report));
+            event(new ReportEvent($this->report->asDTO()));
 
             $filenameWithoutExtension = 'report_' . uniqid() . '_' . now()->format('Ymd_His');
             $path = storage_path('app/tmp/' . $filenameWithoutExtension);
@@ -51,17 +51,17 @@ class GenerateReport implements ShouldQueue
             $extension = 'xlsx';
             $excelPath = $path . '.' . $extension;
 
-            Log::info('$excelPath ' . $excelPath);
+//            Log::info('$excelPath ' . $excelPath);
 
             $rows = $this->service->exportRows($this->report->query, $this->report);
 
-            Log::info('$rows: ' . json_encode($rows));
+//            Log::info('$rows: ' . json_encode($rows));
 
             (new FastExcel($rows))->export($excelPath);
 
             $fileSize = filesize($excelPath);
 
-            Log::info('$fileSize ', [$fileSize, $this->mb($fileSize)]);
+//            Log::info('$fileSize ', [$fileSize, $this->mb($fileSize)]);
 
             if ($this->mb($fileSize) >= 1) {
                 $extension = 'zip';
@@ -95,7 +95,7 @@ class GenerateReport implements ShouldQueue
                 'file_size' => $fileSize,
             ]);
 
-            event(new ReportEvent($this->report));
+            event(new ReportEvent($this->report->asDTO()));
 
         } catch (\Throwable $e) {
 
@@ -103,7 +103,7 @@ class GenerateReport implements ShouldQueue
                 'status' => ReportStatusEnum::FAILED,
                 'error_message' => $e->getMessage(),
             ]);
-            event(new ReportEvent($this->report));
+            event(new ReportEvent($this->report->asDTO()));
 
             throw new \Exception($e->getMessage(), $e->getCode(),  $e);
         }

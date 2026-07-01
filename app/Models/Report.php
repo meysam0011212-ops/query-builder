@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\DTOs\ReportData;
 use App\Enum\ReportStatusEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -53,5 +54,10 @@ class Report extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function asDTO(): ReportData
+    {
+        return ReportData::from($this->toArray());
     }
 }

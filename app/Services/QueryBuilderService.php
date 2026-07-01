@@ -79,9 +79,27 @@ class QueryBuilderService
         return $this->config['max_result_rows'] ?? 100;
     }
 
-    public function save(array $dsl, int $userId): Query
+    public function save(array $dsl, int $userId, ?int $queryId = null): Query
     {
         $this->validate($dsl['query']);
+
+        if ($queryId) {
+            $query = Query::query()
+                ->where('user_id', $userId)
+                ->find($queryId);
+
+            if ($query) {
+                $query->fill([
+                    'title'    => $dsl['title'],
+                    'query'    => $dsl['query'],
+                    'sources'  => $this->getAvailableSources(),
+                    'metadata' => $this->getMetadata(),
+                ]);
+                $query->save();
+
+                return $query;
+            }
+        }
 
         return Query::query()->create([
             'user_id'  => $userId,

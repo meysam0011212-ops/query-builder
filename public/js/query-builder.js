@@ -51,6 +51,7 @@
         btnReset:         $('btn-reset'),
         btnCloseResults:  $('btn-close-results'),
         btnRefreshReports: $('btn-refresh-reports'),
+        btnRefreshSavedQueries: $('btn-refresh-saved-queries'),
         topbarTitle:      $('topbar-title'),
         dslPreview:       $('dsl-preview'),
         resultsSection:   $('results-section'),
@@ -903,28 +904,37 @@
             const dsl = buildDsl();
             if (!dsl) return;
 
-            const defaultTitle = suggestQueryTitle(dsl);
-            const title = window.prompt('عنوان کوئری را وارد کنید', defaultTitle);
-            if (title === null) return;
+            let trimmedTitle = '';
 
-            const trimmedTitle = title.trim();
+            if (State.activeSavedQueryId) {
+                const activeQuery = State.savedQueries.find(query => String(query.id) === String(State.activeSavedQueryId));
+                trimmedTitle = activeQuery?.title?.trim() || '';
+            }
+
             if (!trimmedTitle) {
-                showToast('عنوان کوئری الزامی است', 'error');
-                return;
+                const defaultTitle = suggestQueryTitle(dsl);
+                const title = window.prompt('عنوان کوئری را وارد کنید', defaultTitle);
+                if (title === null) return;
+
+                trimmedTitle = title.trim();
+                if (!trimmedTitle) {
+                    showToast('عنوان کوئری الزامی است', 'error');
+                    return;
+                }
             }
 
             setButtonLoading(DOM.btnSave, true);
             try {
-                const res = await apiFetch('POST', '/api/query-builder/save', { query: dsl, title: trimmedTitle }, 'در حال ذخیره کوئری');
+                const res = await apiFetch('POST', '/api/query-builder/save', {
+                    query: dsl,
+                    title: trimmedTitle,
+                    query_id: State.activeSavedQueryId || null,
+                }, 'در حال ذخیره کوئری');
                 const savedQuery = res.data;
 
                 if (savedQuery) {
-                    State.savedQueries = [
-                        savedQuery,
-                        ...State.savedQueries.filter(query => String(query.id) !== String(savedQuery.id)),
-                    ];
                     State.activeSavedQueryId = savedQuery.id;
-                    renderSavedQueries();
+                    await loadSavedQueries();
                     updateQueryLabel();
                     updateButtons();
                 }
@@ -961,6 +971,14 @@
 
         if (DOM.btnRefreshReports) {
             DOM.btnRefreshReports.addEventListener('click', () => loadReports());
+        }
+
+        if (DOM.btnRefreshSavedQueries) {
+            DOM.btnRefreshSavedQueries.addEventListener('click', () => {
+                loadSavedQueries().catch(() => {
+                    showToast('خطا در دریافت کوئری‌های ذخیره‌شده', 'error');
+                });
+            });
         }
     }
 

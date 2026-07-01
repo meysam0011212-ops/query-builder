@@ -7,11 +7,10 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 
 beforeEach(function () {
-    $this->sqlitePath = tempnam(sys_get_temp_dir(), 'qb_test_');
-
     config([
         'database.default' => 'sqlite',
-        'database.connections.sqlite.database' => $this->sqlitePath,
+        'database.connections.sqlite.driver' => 'sqlite',
+        'database.connections.sqlite.database' => ':memory:',
     ]);
 
     DB::purge('sqlite');
@@ -50,6 +49,7 @@ it('saves a query for the authenticated user', function () {
     $user = User::factory()->create();
 
     $payload = [
+        'title' => 'Saved query title',
         'query' => [
             'from' => 'players',
             'select' => [
@@ -73,6 +73,47 @@ it('saves a query for the authenticated user', function () {
     expect($savedQuery->user_id)->toBe($user->id);
     expect($savedQuery->query['from'])->toBe('players');
     expect($savedQuery->title)->not->toBe('');
+});
+
+it('updates an existing saved query when a query id is provided', function () {
+    $user = User::factory()->create();
+
+    $existingQuery = Query::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Original title',
+        'query' => [
+            'from' => 'players',
+            'select' => [
+                ['source' => 'players', 'column' => 'id'],
+            ],
+        ],
+        'sources' => [],
+        'metadata' => [],
+    ]);
+
+    $payload = [
+        'query_id' => $existingQuery->id,
+        'title' => 'Updated title',
+        'query' => [
+            'from' => 'players',
+            'select' => [
+                ['source' => 'players', 'column' => 'first_name'],
+            ],
+        ],
+    ];
+
+    $response = $this->actingAs($user, 'sanctum')
+        ->postJson('/api/query-builder/save', $payload);
+
+    $response->assertOk()
+        ->assertJsonPath('data.id', $existingQuery->id)
+        ->assertJsonPath('data.title', 'Updated title');
+
+    $this->assertDatabaseCount('queries', 1);
+
+    $existingQuery->refresh();
+    expect($existingQuery->title)->toBe('Updated title');
+    expect($existingQuery->query['select'][0]['column'])->toBe('first_name');
 });
 
 it('returns saved queries for the authenticated user', function () {

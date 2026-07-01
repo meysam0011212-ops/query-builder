@@ -30,7 +30,8 @@ class QueryBuilderController extends Controller
     public function save(SaveQueryRequest $request): JsonResponse
     {
         try {
-            $query = $this->service->save($request->validated(), $request->user()->id);
+            $validated = $request->validated();
+            $query = $this->service->save($validated, $request->user()->id, $validated['query_id'] ?? null);
 
             return response()->json([
                 'message' => 'کوئری با موفقیت ذخیره شد',

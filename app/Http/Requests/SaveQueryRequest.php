@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SaveQueryRequest extends FormRequest
 {
@@ -13,6 +14,13 @@ class SaveQueryRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    public function prepareForValidation(): void
+    {
+        if ($this->has('query_id') && $this->query_id === null) {
+            $this->request->remove('query_id');
+        }
     }
 
     /**
@@ -26,6 +34,7 @@ class SaveQueryRequest extends FormRequest
 
         return array_merge([
             'title' => ['required', 'string', 'min:1', 'max:255'],
+            'query_id' => ['nullable', 'integer'],
         ], $query->rules());
     }
 }

@@ -31,7 +31,7 @@ class QueryRequest extends FormRequest
             'query.joins'        => ['sometimes', 'array'],
             'query.conditions'   => ['sometimes', 'array'],
             'query.order_by'     => ['sometimes', 'array'],
-            'query_id'           => ['sometimes', 'integer', 'exists:queries,id'],
+//            'query_id'           => ['sometimes', 'integer', 'exists:queries,id'],
         ];
     }
 }

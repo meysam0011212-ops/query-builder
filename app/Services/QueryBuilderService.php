@@ -459,13 +459,30 @@ class QueryBuilderService
         }
 
         $parts = [];
+        $usedAliases = [];
+        $columnNames = [];
+
         foreach ($select as $item) {
-            $col   = $this->quoteIdentifier($item['source']) . '.' . $this->quoteIdentifier($item['column']);
-            $alias = $item['alias'] ?? null;
+            $columnNames[] = strtolower($item['column'] ?? '');
+        }
+
+        $duplicateColumns = array_filter(array_count_values($columnNames), fn ($count) => $count > 1);
+
+        foreach ($select as $item) {
+            $source = $item['source'] ?? '';
+            $column = $item['column'] ?? '';
+            $col    = $this->quoteIdentifier($source) . '.' . $this->quoteIdentifier($column);
+            $alias  = $item['alias'] ?? null;
+
+            if (!$alias && array_key_exists(strtolower($column), $duplicateColumns)) {
+                $baseAlias = $this->normalizeAliasSegment($source) . '_' . $this->normalizeAliasSegment($column);
+                $alias = $this->makeUniqueAlias($baseAlias, $usedAliases);
+            }
 
             $parts[] = $alias
                 ? "{$col} AS " . $this->quoteIdentifier($alias)
                 : $col;
+            $usedAliases[] = $alias;
         }
 
         return implode(', ', $parts);
@@ -550,6 +567,27 @@ class QueryBuilderService
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    private function normalizeAliasSegment(string $value): string
+    {
+        $normalized = preg_replace('/[^a-zA-Z0-9]+/', '_', $value) ?? '';
+        $normalized = trim($normalized, '_');
+
+        return $normalized !== '' ? $normalized : 'column';
+    }
+
+    private function makeUniqueAlias(string $baseAlias, array &$usedAliases): string
+    {
+        $alias = $baseAlias;
+        $counter = 1;
+
+        while (in_array($alias, $usedAliases, true)) {
+            $alias = $baseAlias . '_' . $counter;
+            $counter++;
+        }
+
+        return $alias;
+    }
 
     private function quoteIdentifier(string $name): string
     {

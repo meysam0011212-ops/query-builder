@@ -116,6 +116,25 @@ it('updates an existing saved query when a query id is provided', function () {
     expect($existingQuery->query['select'][0]['column'])->toBe('first_name');
 });
 
+it('builds distinct aliases for duplicate column names in selects', function () {
+    $service = app(App\Services\QueryBuilderService::class);
+    $method = new ReflectionMethod($service, 'buildSql');
+    $method->setAccessible(true);
+
+    $dsl = [
+        'from' => 'export_test_data',
+        'select' => [
+            ['source' => 'export_test_data', 'column' => 'id'],
+            ['source' => 'highlight_details', 'column' => 'id'],
+        ],
+    ];
+
+    [$sql] = $method->invoke($service, $dsl, null, null);
+
+    expect($sql)->toContain('`export_test_data`.`id` AS `export_test_data_id`')
+        ->and($sql)->toContain('`highlight_details`.`id` AS `highlight_details_id`');
+});
+
 it('returns saved queries for the authenticated user', function () {
     $user = User::factory()->create();
 

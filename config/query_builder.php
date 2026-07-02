@@ -189,6 +189,7 @@ return [
     'max_joins'        => 3,
     'max_conditions'   => 10,
     'max_result_rows'   => 100,
+    'limitation_time_for_export'   => 60, // The user have to wait the time to export file the same query again
 
     /*
     |--------------------------------------------------------------------------

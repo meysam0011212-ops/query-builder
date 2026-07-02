@@ -184,6 +184,14 @@ class QueryBuilderService
         [$sql, $bindings] = $this->buildSql($dsl, $perPage, $offset);
 
 
+
+
+        Log::info('sql', [
+            'sql' => $sql
+        ]);
+
+
+
         Log::info('Before query', [
             'memory' => memory_get_usage(true)
         ]);
@@ -219,6 +227,8 @@ class QueryBuilderService
         $this->validate($dsl);
 
         [$sql, $bindings] = $this->buildSql($dsl, null, null);
+
+        Log::info('generated sql', ['sql' => $sql, 'bindings' => $bindings]);
 
         $pdo = DB::connection('mysql2')->getPdo();
         $pdo->setAttribute(
@@ -270,7 +280,7 @@ class QueryBuilderService
 
         $bindings = array_merge($bindings, $joinBindings, $whereBindings);
 
-        $sql = "SELECT COUNT(*) as total FROM {$from} WHERE id > 0";
+        $sql = "SELECT COUNT(*) as total FROM {$from}";
 
         if ($joinSql) {
             $sql .= " {$joinSql}";

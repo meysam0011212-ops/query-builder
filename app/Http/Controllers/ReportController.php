@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enum\ReportStatusEnum;
 use App\Events\MyEvent;
 use App\Events\ReportEvent;
 use App\Http\Requests\QueryRequest;
@@ -11,15 +12,19 @@ use App\Services\QueryBuilderService;
 use App\Services\ReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use function Pest\Laravel\json;
+use Illuminate\Support\Facades\RateLimiter;
+use Symfony\Component\HttpFoundation\Response;
 
 class ReportController extends Controller
 {
+    private int $limitation_time_for_export;
+
     public function __construct(
         private readonly QueryBuilderService $service,
         private readonly ReportService $reportService,
     )
     {
+        $this->limitation_time_for_export = config('app.limitation_time_for_export', 10);
     }
 
     // this is just for testing notification and it's temporary
@@ -43,6 +48,16 @@ class ReportController extends Controller
     {
         $report = $this->reportService->show($id);
 
+        if ($report->status === ReportStatusEnum::PENDING || ReportStatusEnum::PROCESSING === $report->status ) {
+            return response()->json([
+                'message' => 'گزارش هنوز تکمیل نشده است.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        } elseif ($report->status === ReportStatusEnum::FAILED) {
+            return response()->json([
+                'message' => 'گزارش با خطا مواجه شده است.',
+            ], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+
         return response()->download($report->file_path);
     }
 
@@ -59,6 +74,17 @@ class ReportController extends Controller
                 return response()->json([
                     'message' => 'ابتدا کوئری را ذخیره یا بارگذاری کنید',
                 ], 422);
+            }
+
+            $key = "report:{$request->user()->id}-$queryId";
+            $limiter = RateLimiter::attempt($key, 1, function () {
+                return $this->limitation_time_for_export; // 1 request per minute
+            });
+
+            if (!$limiter) {
+                return response()->json([
+                    'message' => 'شما در حال حاضر یک درخواست ثبت گزارش برای این کوئری دارید. لطفاً کمی صبر کنید و دوباره تلاش کنید.',
+                ], 429);
             }
 
             $report = $this->service->export($request->input('query'), $request->user()->id, (int) $queryId);

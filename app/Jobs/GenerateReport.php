@@ -98,6 +98,7 @@ class GenerateReport implements ShouldQueue
             event(new ReportEvent($this->report->asDTO()));
 
         } catch (\Throwable $e) {
+            report($e);
 
             $this->report->update([
                 'status' => ReportStatusEnum::FAILED,

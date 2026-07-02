@@ -91,7 +91,7 @@
         rows: [],
         total: 0,
         page: 1,
-        perPage: 500,
+        perPage: 100,
         lastPage: 1,
     };
 

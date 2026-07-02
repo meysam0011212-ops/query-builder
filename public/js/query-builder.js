@@ -53,6 +53,7 @@
         btnRefreshReports: $('btn-refresh-reports'),
         btnRefreshSavedQueries: $('btn-refresh-saved-queries'),
         topbarTitle:      $('topbar-title'),
+        copyQueryUrlBtn:  $('btn-copy-query-url'),
         dslPreview:       $('dsl-preview'),
         resultsSection:   $('results-section'),
         resultsThead:     $('results-thead'),
@@ -128,9 +129,18 @@
             showToast('خطا در دریافت منابع داده', 'error');
         }
 
-        await loadSavedQueries().catch(() => {
+        try {
+            await loadSavedQueries();
+        } catch (e) {
             showToast('خطا در دریافت کوئری‌های ذخیره‌شده', 'error');
-        });
+        }
+
+        const initialQueryId = new URL(window.location.href).searchParams.get('query');
+        if (initialQueryId) {
+            await loadSavedQuery(initialQueryId).catch(() => {
+                showToast('کوئری درخواست‌شده بارگذاری نشد', 'error');
+            });
+        }
 
         await loadReports().catch(() => {
             showToast('خطا در دریافت گزارش‌ها', 'error');
@@ -842,6 +852,7 @@
         }
 
         State.activeSavedQueryId = savedQuery.id;
+        updateQueryUrlParam(savedQuery.id);
         applyDslToState(savedQuery.query);
         renderSavedQueries();
         updateQueryLabel();
@@ -934,6 +945,7 @@
 
                 if (savedQuery) {
                     State.activeSavedQueryId = savedQuery.id;
+                    updateQueryUrlParam(savedQuery.id);
                     await loadSavedQueries();
                     updateQueryLabel();
                     updateButtons();
@@ -959,6 +971,7 @@
             renderJoins();
             renderConditions();
             renderOrderbyTag();
+            updateQueryUrlParam(null);
             updateQueryLabel();
             updateButtons();
             updateDslPreview();
@@ -1113,16 +1126,74 @@
         DOM.btnAddCondition.disabled = !hasFrom;
     }
 
+    function updateQueryUrlParam(queryId = State.activeSavedQueryId) {
+        const url = new URL(window.location.href);
+
+        if (queryId) {
+            url.searchParams.set('query', String(queryId));
+        } else {
+            url.searchParams.delete('query');
+        }
+
+        window.history.replaceState({}, '', url.toString());
+    }
+
+    function copyCurrentQueryUrl() {
+        const url = new URL(window.location.href);
+        const copyText = url.toString();
+
+        if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(copyText)
+                .then(() => showToast('لینک کوئری در کلیپ‌بورد کپی شد', 'success'))
+                .catch(() => fallbackCopyQueryUrl(copyText));
+            return;
+        }
+
+        fallbackCopyQueryUrl(copyText);
+    }
+
+    function fallbackCopyQueryUrl(text) {
+        const tmp = document.createElement('textarea');
+        tmp.value = text;
+        tmp.setAttribute('readonly', '');
+        tmp.style.position = 'fixed';
+        tmp.style.left = '-9999px';
+        document.body.appendChild(tmp);
+        tmp.select();
+
+        try {
+            document.execCommand('copy');
+            showToast('لینک کوئری در کلیپ‌بورد کپی شد', 'success');
+        } catch (e) {
+            showToast('کپی لینک انجام نشد', 'error');
+        } finally {
+            tmp.remove();
+        }
+    }
+
+    function updateCopyQueryButtonVisibility() {
+        if (DOM.copyQueryUrlBtn) {
+            DOM.copyQueryUrlBtn.style.display = State.activeSavedQueryId ? 'inline-flex' : 'none';
+        }
+    }
+
     function updateQueryLabel() {
-        const label = State.activeSavedQueryId
-            ? `Query[${State.activeSavedQueryId}]`
-            : 'Query Builder';
+        const activeQuery = State.activeSavedQueryId
+            ? State.savedQueries.find(query => String(query.id) === String(State.activeSavedQueryId))
+            : null;
+        const title = activeQuery?.title?.trim();
+        const label = title
+            ? `query[${title}]`
+            : State.activeSavedQueryId
+                ? `query[${State.activeSavedQueryId}]`
+                : 'Query Builder';
 
         if (DOM.topbarTitle) {
             DOM.topbarTitle.textContent = label;
         }
 
         document.title = label;
+        updateCopyQueryButtonVisibility();
     }
 
     // =========================================================
@@ -1620,6 +1691,10 @@
         bindOrderbyZone();
         bindRunExport();
         bindSidebarTabs();
+
+        if (DOM.copyQueryUrlBtn) {
+            DOM.copyQueryUrlBtn.addEventListener('click', copyCurrentQueryUrl);
+        }
 
         if (DOM.reportModalClose) {
             DOM.reportModalClose.addEventListener('click', closeReportModal);

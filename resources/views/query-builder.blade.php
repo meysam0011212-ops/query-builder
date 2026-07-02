@@ -92,6 +92,12 @@
             <div class="topbar-brand">
                 <span class="brand-dot"></span>
                 <span id="topbar-title">Query Builder</span>
+                <button type="button" id="btn-copy-query-url" class="topbar-copy-btn" aria-label="کپی لینک کوئری" title="کپی لینک کوئری" style="display:none;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="9" y="9" width="11" height="11" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                </button>
             </div>
             <div class="topbar-actions">
                 <button id="btn-reset" class="btn btn-ghost">

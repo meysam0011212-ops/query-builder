@@ -347,10 +347,27 @@
     // =========================================================
     // SELECT zone
     // =========================================================
+    function isColumnAllowedForSelect(sourceName) {
+        if (!State.from) return false;
+
+        const allowedSources = new Set([State.from.source]);
+        State.joins.forEach(join => {
+            if (join.source) {
+                allowedSources.add(join.source);
+            }
+        });
+
+        return allowedSources.has(sourceName);
+    }
+
     function bindSelectZone() {
         bindDropArea(DOM.dropSelect, (data) => {
             if (!State.from) { showToast('ابتدا جدول اصلی (FROM) را تعیین کنید', 'error'); return; }
             if (data.type !== 'column') { showToast('اینجا باید ستون رها کنید', 'error'); return; }
+            if (!isColumnAllowedForSelect(data.source)) {
+                showToast('این ستون از جدولی که در FROM یا JOIN‌ها وجود ندارد قابل رها شدن در بخش Select نیست.', 'error');
+                return;
+            }
 
             // جلوگیری از تکرار
             const exists = State.select.some(s => s.source === data.source && s.column === data.column);

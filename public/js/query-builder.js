@@ -1162,6 +1162,7 @@
             processed_records: report.processed_records ?? report.processedRecords ?? 0,
             file_size: report.file_size ?? report.fileSize ?? null,
             message: report.message ?? report.error_message ?? report.errorMessage ?? null,
+            download_count: report.download_count ?? 0,
         };
     }
 
@@ -1192,9 +1193,8 @@
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td>${escapeHtml(report.id)}</td>
-                <td>${escapeHtml(report.query_name)}</td>
                 <td>${escapeHtml(report.name)}</td>
-                <td>${escapeHtml(report.filename)}</td>
+                <td>${escapeHtml(report.download_count)}</td>
                 <td><span class="report-status ${statusClass(report.status)}">${statusIconInline(report.status)} ${escapeHtml(report.status)}</span></td>
                 <td>${escapeHtml(formatReportDate(report.started_at))}</td>
                 <td>${escapeHtml(formatReportDate(report.completed_at))}</td>

@@ -23,7 +23,7 @@ class ReportService
     public function all(): Collection
     {
         return $this->report->query()
-            ->with(['q', 'user'])
+            ->with(['q', 'user', 'downloads'])
             ->orderBy('id', 'desc')
             ->get()
         ;

@@ -8,10 +8,12 @@ use App\Events\ReportEvent;
 use App\Http\Requests\QueryRequest;
 use App\Http\Resources\ReportResource;
 use App\Models\Report;
+use App\Models\ReportDownload;
 use App\Services\QueryBuilderService;
 use App\Services\ReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -48,6 +50,8 @@ class ReportController extends Controller
     {
         $report = $this->reportService->show($id);
 
+        Log::debug('$report', $report->toArray());
+
         if ($report->status === ReportStatusEnum::PENDING || ReportStatusEnum::PROCESSING === $report->status ) {
             return response()->json([
                 'message' => 'گزارش هنوز تکمیل نشده است.',
@@ -57,6 +61,13 @@ class ReportController extends Controller
                 'message' => 'گزارش با خطا مواجه شده است.',
             ], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
+
+        $rd = ReportDownload::query()->create([
+            'report_id' => $report->id,
+            'user_id' => auth()->id(),
+        ]);
+
+        Log::debug('rd', [$rd]);
 
         return response()->download($report->file_path);
     }

@@ -183,14 +183,9 @@ class QueryBuilderService
 
         [$sql, $bindings] = $this->buildSql($dsl, $perPage, $offset);
 
-
-
-
         Log::info('sql', [
             'sql' => $sql
         ]);
-
-
 
         Log::info('Before query', [
             'memory' => memory_get_usage(true)

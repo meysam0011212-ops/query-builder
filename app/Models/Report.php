@@ -6,6 +6,7 @@ use App\DTOs\ReportData;
 use App\Enum\ReportStatusEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property-read int $id
@@ -43,9 +44,6 @@ class Report extends Model
         'completed_at' => 'datetime',
     ];
 
-    /*
-
-    */
     public function q(): BelongsTo
     {
         return $this->belongsTo(Query::class, 'query_id', 'id');
@@ -54,6 +52,11 @@ class Report extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function downloads(): HasMany
+    {
+        return $this->hasMany(ReportDownload::class);
     }
 
     public function asDTO(): ReportData

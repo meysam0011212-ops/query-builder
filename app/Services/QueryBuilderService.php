@@ -163,6 +163,28 @@ class QueryBuilderService
             ->all();
     }
 
+    public function searchSavedQueries(int $userId, string $term): array
+    {
+        $query = Query::query()
+            ->where('user_id', $userId)
+            ->where('title', 'like', '%' . $term . '%')
+            ->latest();
+
+        if ($term === '') {
+            return $this->getSavedQueries($userId);
+        }
+
+        return $query->get(['id', 'title', 'query', 'created_at', 'updated_at'])
+            ->map(fn (Query $query) => [
+                'id'         => $query->id,
+                'title'      => $query->title,
+                'query'      => $query->query,
+                'created_at' => $query->created_at?->toIso8601String(),
+                'updated_at' => $query->updated_at?->toIso8601String(),
+            ])
+            ->all();
+    }
+
     /**
      * DSL را اعتبارسنجی و اجرا می‌کند
      *

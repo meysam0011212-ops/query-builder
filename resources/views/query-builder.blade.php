@@ -45,7 +45,13 @@
 
         <div class="sidebar-panel" data-sidebar-panel="queries" role="tabpanel">
             <div class="sidebar-panel-header">
-                <h2 class="sidebar-panel-title">کوئری‌های ذخیره‌شده</h2>
+                <div class="sidebar-panel-header-title-wrap">
+                    <h2 class="sidebar-panel-title">کوئری‌های ذخیره‌شده</h2>
+                    <div class="saved-query-search">
+                        <input type="text" id="saved-query-search-input" class="saved-query-search-input" placeholder="جستجو در عنوان کوئری" aria-label="جستجو در عنوان کوئری">
+                        <button type="button" id="btn-search-saved-queries" class="btn btn-ghost btn-sm" aria-label="جستجو در کوئری‌های ذخیره‌شده">جستجو</button>
+                    </div>
+                </div>
                 <button type="button" id="btn-refresh-saved-queries" class="btn btn-ghost btn-sm" aria-label="بارگذاری مجدد کوئری‌های ذخیره‌شده">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
                     تازه‌سازی

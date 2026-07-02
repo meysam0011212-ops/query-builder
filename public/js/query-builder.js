@@ -52,6 +52,8 @@
         btnCloseResults:  $('btn-close-results'),
         btnRefreshReports: $('btn-refresh-reports'),
         btnRefreshSavedQueries: $('btn-refresh-saved-queries'),
+        btnSearchSavedQueries: $('btn-search-saved-queries'),
+        savedQuerySearchInput: $('saved-query-search-input'),
         topbarTitle:      $('topbar-title'),
         copyQueryUrlBtn:  $('btn-copy-query-url'),
         dslPreview:       $('dsl-preview'),
@@ -209,6 +211,17 @@
 
     async function loadSavedQueries() {
         const res = await apiFetch('GET', '/api/query-builder/saved', null, 'در حال دریافت کوئری‌ها');
+        State.savedQueries = res.data || [];
+        renderSavedQueries();
+    }
+
+    async function searchSavedQueries(term = '') {
+        const searchTerm = String(term ?? '').trim();
+        const url = searchTerm
+            ? `/api/query-builder/saved/search?query=${encodeURIComponent(searchTerm)}`
+            : '/api/query-builder/saved';
+
+        const res = await apiFetch('GET', url, null, 'در حال جستجو در کوئری‌ها');
         State.savedQueries = res.data || [];
         renderSavedQueries();
     }
@@ -988,9 +1001,31 @@
 
         if (DOM.btnRefreshSavedQueries) {
             DOM.btnRefreshSavedQueries.addEventListener('click', () => {
+                if (DOM.savedQuerySearchInput) {
+                    DOM.savedQuerySearchInput.value = '';
+                }
                 loadSavedQueries().catch(() => {
                     showToast('خطا در دریافت کوئری‌های ذخیره‌شده', 'error');
                 });
+            });
+        }
+
+        if (DOM.btnSearchSavedQueries) {
+            DOM.btnSearchSavedQueries.addEventListener('click', () => {
+                searchSavedQueries(DOM.savedQuerySearchInput?.value || '').catch(() => {
+                    showToast('خطا در جستجو در کوئری‌های ذخیره‌شده', 'error');
+                });
+            });
+        }
+
+        if (DOM.savedQuerySearchInput) {
+            DOM.savedQuerySearchInput.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    searchSavedQueries(DOM.savedQuerySearchInput.value).catch(() => {
+                        showToast('خطا در جستجو در کوئری‌های ذخیره‌شده', 'error');
+                    });
+                }
             });
         }
     }

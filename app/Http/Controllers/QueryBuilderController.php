@@ -62,6 +62,15 @@ class QueryBuilderController extends Controller
         ]);
     }
 
+    public function searchSaved(Request $request): JsonResponse
+    {
+        $term = trim((string) $request->query('query', ''));
+
+        return response()->json([
+            'data' => $this->service->searchSavedQueries($request->user()->id, $term),
+        ]);
+    }
+
     // -------------------------------------------------------------------------
     // GET /api/query-builder/sources
     // -------------------------------------------------------------------------

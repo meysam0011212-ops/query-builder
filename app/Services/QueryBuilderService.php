@@ -205,18 +205,6 @@ class QueryBuilderService
         ];
     }
 
-
-    public function executeCursor(array $dsl): \Generator
-    {
-        $this->validate($dsl);
-
-        [$sql, $bindings] = $this->buildSql($dsl, null, null);
-
-        foreach (DB::connection('mysql2')->cursor($sql, $bindings) as $row) {
-            yield (array) $row;
-        }
-    }
-
     public function exportRows(array $dsl, ?Report $report = null): \Generator
     {
         $this->validate($dsl);
@@ -238,10 +226,12 @@ class QueryBuilderService
 
         $count = 0;
 
+        $onePercent = intval($report->total_records / 100) ?? 100;
+
         while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
             $count++;
 
-            if ($count % 10000 === 0) {
+            if ($count % $onePercent === 0) {
                 if ($report) {
                     $report->processed_records = $count;
                     $report->save();

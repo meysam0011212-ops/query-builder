@@ -99,6 +99,8 @@
     State.activeReportId = null;
     State.activeReportChannel = null;
     State.requestLoadingCount = 0;
+    State.reportPendingTimerStart = null;
+    State.reportPendingTimerHandle = null;
 
     // =========================================================
     // Templates
@@ -1411,6 +1413,17 @@
         const label = reportStatusLabel(status);
         const message = report.message || reportStatusMessage(status);
 
+        if (status === 'pending') {
+            startPendingProcessingTimer();
+        } else if (status === 'processing') {
+            const elapsedMs = State.reportPendingTimerStart !== null
+                ? Date.now() - State.reportPendingTimerStart
+                : null;
+            stopPendingProcessingTimer(elapsedMs);
+        } else {
+            clearPendingProcessingTimer();
+        }
+
         if (DOM.reportModalStatusIcon) {
             DOM.reportModalStatusIcon.className = `report-status-icon ${status === 'pending' || status === 'processing' ? 'is-spinning' : ''}`;
             DOM.reportModalStatusIcon.innerHTML = statusIconInline(status);
@@ -1433,7 +1446,13 @@
         if (DOM.reportModalStarted) DOM.reportModalStarted.textContent = safeText(formatReportDate(report.started_at));
         if (DOM.reportModalCompleted) DOM.reportModalCompleted.textContent = safeText(formatReportDate(report.completed_at));
         if (DOM.reportModalTimeCalculation) {
-            DOM.reportModalTimeCalculation.textContent = safeText(formatReportDuration(report.started_at, report.completed_at, status));
+            if (status === 'processing' && State.reportPendingTimerHandle === null && State.reportPendingTimerStart === null) {
+                DOM.reportModalTimeCalculation.textContent = safeText(formatDurationSeconds(Math.max(0, Math.floor((Date.now() - (report.started_at ? new Date(report.started_at).getTime() : Date.now())) / 1000))));
+            } else if (status === 'completed') {
+                DOM.reportModalTimeCalculation.textContent = safeText(formatReportDuration(report.started_at, report.completed_at, status));
+            } else if (status !== 'pending') {
+                DOM.reportModalTimeCalculation.textContent = safeText('—');
+            }
         }
         if (DOM.reportModalMessage) DOM.reportModalMessage.textContent = safeText(message);
         if (DOM.reportModalDownload) {
@@ -1444,9 +1463,50 @@
     }
 
     function closeReportModal() {
+        clearPendingProcessingTimer();
         DOM.reportModal.classList.remove('is-visible');
         DOM.reportModal.setAttribute('aria-hidden', 'true');
         DOM.reportModal.dataset.dismissed = 'true';
+    }
+
+    function clearPendingProcessingTimer() {
+        if (State.reportPendingTimerHandle) {
+            clearInterval(State.reportPendingTimerHandle);
+            State.reportPendingTimerHandle = null;
+        }
+        State.reportPendingTimerStart = null;
+    }
+
+    function startPendingProcessingTimer() {
+        clearPendingProcessingTimer();
+        State.reportPendingTimerStart = Date.now();
+        updatePendingProcessingTimerDisplay(0);
+        State.reportPendingTimerHandle = window.setInterval(() => {
+            if (!State.reportPendingTimerStart) return;
+            updatePendingProcessingTimerDisplay(Date.now() - State.reportPendingTimerStart);
+        }, 1000);
+    }
+
+    function stopPendingProcessingTimer(elapsedMs) {
+        if (State.reportPendingTimerHandle) {
+            clearInterval(State.reportPendingTimerHandle);
+            State.reportPendingTimerHandle = null;
+        }
+        if (elapsedMs !== null && elapsedMs !== undefined) {
+            updatePendingProcessingTimerDisplay(elapsedMs);
+        }
+        State.reportPendingTimerStart = null;
+    }
+
+    function updatePendingProcessingTimerDisplay(elapsedMs) {
+        if (!DOM.reportModalTimeCalculation) return;
+
+        if (elapsedMs === null || elapsedMs === undefined) {
+            DOM.reportModalTimeCalculation.textContent = '—';
+            return;
+        }
+
+        DOM.reportModalTimeCalculation.textContent = formatDurationSeconds(Math.max(0, Math.floor(elapsedMs / 1000)));
     }
 
     function reportStatusLabel(status) {

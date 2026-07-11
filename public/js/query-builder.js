@@ -377,6 +377,10 @@
         return allowedSources.has(sourceName);
     }
 
+    function isColumnAllowedForCondition(sourceName) {
+        return isColumnAllowedForSelect(sourceName);
+    }
+
     function bindSelectZone() {
         bindDropArea(DOM.dropSelect, (data) => {
             if (!State.from) { showToast('ابتدا جدول اصلی (FROM) را تعیین کنید', 'error'); return; }
@@ -478,7 +482,7 @@
             }
 
             bindDropArea(dropArea, (data) => {
-                if (data.type !== 'source') { showToast('باید جدول/ویو رها کنید', 'error'); return; }
+                if (data.type !== 'source') { showToast('باید جدول/ویو اینجا قرار دهید', 'error'); return; }
                 State.joins[i].source = data.source;
                 renderJoins();
                 updateDslPreview();
@@ -602,6 +606,12 @@
 
             bindDropArea(dropArea, (data) => {
                 if (data.type !== 'column') { showToast('باید ستون رها کنید', 'error'); return; }
+                if (!State.from) { showToast('ابتدا جدول اصلی (FROM) را تعیین کنید', 'error'); return; }
+                if (!isColumnAllowedForCondition(data.source)) {
+                    showToast('این ستون از جدولی که در FROM یا JOIN‌ها وجود ندارد قابل استفاده در شرط WHERE نیست.', 'error');
+                    return;
+                }
+
                 State.conditions[i].source   = data.source;
                 State.conditions[i].column   = data.column;
                 State.conditions[i].colType  = data.colType;
@@ -731,6 +741,10 @@
         bindDropArea(DOM.dropOrderby, (data) => {
             if (!State.from) { showToast('ابتدا جدول اصلی (FROM) را تعیین کنید', 'error'); return; }
             if (data.type !== 'column') { showToast('باید ستون رها کنید', 'error'); return; }
+            if (!isColumnAllowedForCondition(data.source)) {
+                showToast('این ستون از جدولی که در FROM یا JOIN‌ها وجود ندارد قابل استفاده در ORDER BY نیست.', 'error');
+                return;
+            }
 
             State.orderBy = {
                 source: data.source, column: data.column,

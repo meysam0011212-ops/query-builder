@@ -180,10 +180,17 @@ body {
     background: var(--bg-elevated);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
-    overflow: hidden;
-    transition: border-color .15s, box-shadow .15s;
+    transition: border-color .15s, box-shadow .15s, max-height .2s ease;
     cursor: grab;
     user-select: none;
+}
+
+.source-card.is-collapsed .source-card-columns {
+    display: none;
+}
+
+.source-card.is-expanded .source-card-columns {
+    display: flex;
 }
 
 .source-card:active { cursor: grabbing; }

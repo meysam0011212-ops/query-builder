@@ -136,7 +136,7 @@ it('builds distinct aliases for duplicate column names in selects', function () 
 });
 
 it('returns saved queries for the authenticated user', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->create(['name' => 'Jane Doe']);
 
     Query::query()->create([
         'user_id' => $user->id,
@@ -157,5 +157,6 @@ it('returns saved queries for the authenticated user', function () {
     $response->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.title', 'Saved query')
-        ->assertJsonPath('data.0.query.from', 'players');
+        ->assertJsonPath('data.0.query.from', 'players')
+        ->assertJsonPath('data.0.user_name', 'Jane Doe');
 });

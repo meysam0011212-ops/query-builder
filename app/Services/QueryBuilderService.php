@@ -151,12 +151,14 @@ class QueryBuilderService
     {
         return Query::query()
             ->where('user_id', $userId)
+            ->with('user')
             ->latest()
-            ->get(['id', 'title', 'query', 'created_at', 'updated_at'])
+            ->get(['id', 'user_id', 'title', 'query', 'created_at', 'updated_at'])
             ->map(fn (Query $query) => [
                 'id'         => $query->id,
                 'title'      => $query->title,
                 'query'      => $query->query,
+                'user_name'  => $query->user?->name,
                 'created_at' => $query->created_at?->toIso8601String(),
                 'updated_at' => $query->updated_at?->toIso8601String(),
             ])
@@ -168,17 +170,19 @@ class QueryBuilderService
         $query = Query::query()
             ->where('user_id', $userId)
             ->where('title', 'like', '%' . $term . '%')
+            ->with('user')
             ->latest();
 
         if ($term === '') {
             return $this->getSavedQueries($userId);
         }
 
-        return $query->get(['id', 'title', 'query', 'created_at', 'updated_at'])
+        return $query->get(['id', 'user_id', 'title', 'query', 'created_at', 'updated_at'])
             ->map(fn (Query $query) => [
                 'id'         => $query->id,
                 'title'      => $query->title,
                 'query'      => $query->query,
+                'user_name'  => $query->user?->name,
                 'created_at' => $query->created_at?->toIso8601String(),
                 'updated_at' => $query->updated_at?->toIso8601String(),
             ])

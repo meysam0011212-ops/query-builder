@@ -164,6 +164,9 @@
 
             const el = card.querySelector('.source-card');
             el.dataset.source = src.name;
+            el.classList.toggle('is-expanded', src.name === State.sources[0]?.name);
+            el.classList.toggle('is-collapsed', src.name !== State.sources[0]?.name);
+            el.setAttribute('aria-expanded', String(src.name === State.sources[0]?.name));
 
             card.querySelector('.source-type-badge').textContent = src.type;
             card.querySelector('.source-card-label').textContent  = src.label;
@@ -189,9 +192,21 @@
                 e.dataTransfer.effectAllowed = 'copy';
             });
 
-            // extend the height
             el.addEventListener('click', e => {
-                e.currentTarget.classList.toggle('overflow-visible');
+                if (e.target.closest('.column-chip')) return;
+
+                const isExpanded = el.classList.contains('is-expanded');
+                const shouldExpand = !isExpanded;
+
+                document.querySelectorAll('#source-list .source-card').forEach(item => {
+                    const isFirst = item.dataset.source === State.sources[0]?.name;
+                    item.classList.toggle('is-expanded', shouldExpand && item === el);
+                    item.classList.toggle('is-collapsed', !(shouldExpand && item === el));
+                    item.setAttribute('aria-expanded', String(shouldExpand && item === el));
+                    if (!isFirst && item !== el) {
+                        item.classList.add('is-collapsed');
+                    }
+                });
             });
 
             // drag events روی column chips
@@ -255,8 +270,8 @@
             const meta = document.createElement('div');
             meta.className = 'saved-query-meta';
             meta.innerHTML = `
+                <span>${escapeHtml(query.user_name || '—')}</span>
                 <span>${formatSavedQueryDate(query.created_at)}</span>
-                <span>بارگذاری</span>
             `;
 
             item.append(title, meta);
@@ -1456,7 +1471,8 @@
         }
         if (DOM.reportModalMessage) DOM.reportModalMessage.textContent = safeText(message);
         if (DOM.reportModalDownload) {
-            DOM.reportModalDownload.disabled = !report.id;
+            const isCompleted = String(status).toLowerCase() === 'completed';
+            DOM.reportModalDownload.disabled = !report.id || !isCompleted;
             DOM.reportModalDownload.dataset.reportId = report.id ?? '';
             DOM.reportModalDownload.dataset.filename = report.filename ?? '';
         }

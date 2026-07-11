@@ -1,0 +1,87 @@
+top - 18:51:01 up  8:03,  1 user,  load average: 0.75, 0.68, 1.44
+Tasks: 554 total, 2 running, 549 sleep, 0 d-sleep, 0 stopped, 3 zombie
+%Cpu(s): 12.5 us,  5.4 sy,  0.0 ni, 78.1 id,  3.4 wa,  0.3 hi,  0.3 si,  0.0 st 
+MiB Mem :  15725.4 total,   1335.1 free,  10958.1 used,   5005.1 buff/cache     
+MiB Swap:   8192.0 total,   2871.4 free,   5320.6 used.   4767.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   8224 root      20   0 2957660  49436  12080 S  65.7   0.3   4:41.02 ThroneCore
+   7985 meysam    20   0 2177596  48512  34228 R  32.8   0.3   3:36.09 Throne
+   1795 mysql     20   0 5690824 314348  18660 S  18.8   2.0  55:22.32 mysqld
+   1491 nginx     20   0  488476  32672  29204 S   9.4   0.2   0:00.51 php-fpm
+   5121 meysam    20   0   11.1g 191628  74352 S   9.4   1.2  21:44.82 gnome-shell
+  99271 nginx     20   0  488332  29536  26376 S   9.4   0.2   0:00.25 php-fpm
+   1492 nginx     20   0  488640  32012  28488 S   4.7   0.2   0:00.53 php-fpm
+   1493 nginx     20   0  488476  34744  30776 S   4.7   0.2   0:00.55 php-fpm
+   1495 nginx     20   0  488476  33500  29704 S   4.7   0.2   0:00.68 php-fpm
+   1611 nginx     20   0   19140   4848   3192 S   4.7   0.0   0:00.01 nginx
+  12956 meysam    20   0 8406228   2.8g  66792 S   4.7  18.2  87:56.12 phpstorm
+  37319 nginx     20   0  488464  32564  29232 S   4.7   0.2   0:00.49 php-fpm
+  99283 nginx     20   0  488332  29356  26196 S   4.7   0.2   0:00.25 php-fpm
+  99296 nginx     20   0  488332  29196  26036 S   4.7   0.2   0:00.25 php-fpm
+  99297 nginx     20   0  488332  29252  26092 S   4.7   0.2   0:00.26 php-fpm
+  99298 nginx     20   0  488332  29428  26272 S   4.7   0.2   0:00.28 php-fpm
+  99316 nginx     20   0  488332  29136  25960 S   4.7   0.2   0:00.25 php-fpm
+  99317 nginx     20   0  488332  29320  26144 S   4.7   0.2   0:00.25 php-fpm
+  99318 nginx     20   0  488332  29228  26052 S   4.7   0.2   0:00.26 php-fpm
+  99320 nginx     20   0  488332  29336  26172 S   4.7   0.2   0:00.23 php-fpm
+  99339 nginx     20   0  488332  29540  26376 S   4.7   0.2   0:00.25 php-fpm
+  99340 nginx     20   0  488332  29480  26320 S   4.7   0.2   0:00.23 php-fpm
+  99341 nginx     20   0  488332  29392  26232 S   4.7   0.2   0:00.26 php-fpm
+  99342 nginx     20   0  488332  29024  25860 S   4.7   0.2   0:00.27 php-fpm
+  99343 nginx     20   0  488332  28852  25688 S   4.7   0.2   0:00.23 php-fpm
+  99356 nginx     20   0  488332  29368  26196 S   4.7   0.2   0:00.25 php-fpm
+  99357 nginx     20   0  488332  29320  26152 S   4.7   0.2   0:00.24 php-fpm
+ 120817 meysam    20   0  235796   5752   3600 R   4.7   0.0   0:00.02 top
+
+top - 18:51:02 up  8:03,  1 user,  load average: 0.75, 0.68, 1.44
+Tasks: 556 total, 1 running, 552 sleep, 0 d-sleep, 0 stopped, 3 zombie
+%Cpu(s): 13.8 us,  5.1 sy,  0.0 ni, 72.9 id,  7.1 wa,  0.4 hi,  0.7 si,  0.0 st 
+MiB Mem :  15725.4 total,   1335.1 free,  10958.1 used,   5005.1 buff/cache     
+MiB Swap:   8192.0 total,   2871.4 free,   5320.6 used.   4767.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   8224 root      20   0 2957660  48972  12080 S  54.5   0.3   4:41.57 ThroneCore
+   1795 mysql     20   0 5690824 315476  18720 S  35.7   2.0  55:22.68 mysqld
+   7985 meysam    20   0 2177596  48512  34228 S  25.8   0.3   3:36.35 Throne
+  99339 nginx     20   0  488332  29540  26376 S   7.9   0.2   0:00.33 php-fpm
+   1494 nginx     20   0  488688  34592  30984 S   6.9   0.2   0:00.90 php-fpm
+  99271 nginx     20   0  488332  29536  26376 S   6.9   0.2   0:00.32 php-fpm
+  99282 nginx     20   0  488332  29412  26252 S   6.9   0.2   0:00.32 php-fpm
+  99283 nginx     20   0  488332  29356  26196 S   6.9   0.2   0:00.32 php-fpm
+  99296 nginx     20   0  488332  29196  26036 S   6.9   0.2   0:00.32 php-fpm
+  99297 nginx     20   0  488332  29252  26092 S   6.9   0.2   0:00.33 php-fpm
+  99299 nginx     20   0  488332  29508  26348 S   6.9   0.2   0:00.33 php-fpm
+  99316 nginx     20   0  488332  29136  25960 S   6.9   0.2   0:00.32 php-fpm
+  99320 nginx     20   0  488332  29336  26172 S   6.9   0.2   0:00.30 php-fpm
+  99341 nginx     20   0  488332  29392  26232 S   6.9   0.2   0:00.33 php-fpm
+  99342 nginx     20   0  488332  29024  25860 S   6.9   0.2   0:00.34 php-fpm
+  99357 nginx     20   0  488332  29320  26152 S   6.9   0.2   0:00.31 php-fpm
+   1493 nginx     20   0  488476  34744  30776 S   6.0   0.2   0:00.61 php-fpm
+   1495 nginx     20   0  488476  33500  29704 S   6.0   0.2   0:00.74 php-fpm
+   5121 meysam    20   0   11.1g 191632  74352 S   6.0   1.2  21:44.88 gnome-shell
+  37319 nginx     20   0  488464  32564  29232 S   6.0   0.2   0:00.55 php-fpm
+  99317 nginx     20   0  488332  29320  26144 S   6.0   0.2   0:00.31 php-fpm
+  99318 nginx     20   0  488332  29228  26052 S   6.0   0.2   0:00.32 php-fpm
+  99319 nginx     20   0  488332  29476  26312 S   6.0   0.2   0:00.28 php-fpm
+  99343 nginx     20   0  488332  28852  25688 S   6.0   0.2   0:00.29 php-fpm
+   1491 nginx     20   0  488476  32672  29204 S   5.0   0.2   0:00.56 php-fpm
+   1492 nginx     20   0  488640  32012  28488 S   5.0   0.2   0:00.58 php-fpm
+  50794 meysam    20   0 1450.2g 323776 114004 S   5.0   2.0  12:15.51 code
+  99340 nginx     20   0  488332  29480  26320 S   5.0   0.2   0:00.28 php-fpm
+  99356 nginx     20   0  488332  29368  26196 S   5.0   0.2   0:00.30 php-fpm
+ 120836 nginx     20   0  488332  26460  23764 S   5.0   0.2   0:00.05 php-fpm
+  12956 meysam    20   0 8406228   2.8g  66792 S   3.0  18.2  87:56.15 phpstorm
+  19704 meysam    20   0 2591192  86752  58000 S   3.0   0.5   0:56.98 ptyxis
+  99298 nginx     20   0  488332  29428  26272 S   3.0   0.2   0:00.31 php-fpm
+ 120818 meysam    20   0   13552   9224   6516 S   3.0   0.1   0:00.03 ab
+  65182 root      20   0       0      0      0 I   2.0   0.0   0:04.04 kworker/u64:3-btrfs-delalloc
+  99445 root      20   0       0      0      0 I   2.0   0.0   0:01.94 kworker/u64:12-btrfs-endio-write
+  13712 meysam    20   0   70.2g  60956  23388 S   1.0   0.4   4:28.97 claude
+  17423 meysam    20   0 1448.4g 131504  98932 S   1.0   0.8   0:29.80 slack
+  17651 meysam    20   0   48.9g  78352  65024 S   1.0   0.5   0:07.90 slack
+  66765 root      20   0       0      0      0 I   1.0   0.0   0:03.50 kworker/u64:5-btrfs-endio-meta
+  78921 root      20   0       0      0      0 I   1.0   0.0   0:02.55 kworker/u64:9-btrfs-endio
+ 103357 root      20   0       0      0      0 I   1.0   0.0   0:00.51 kworker/u64:2-btrfs-endio-meta
+ 104529 root      20   0       0      0      0 I   1.0   0.0   0:00.45 kworker/u64:6-btrfs-endio-meta
+

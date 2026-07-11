@@ -1580,7 +1580,7 @@
         if (Number.isNaN(date.getTime())) return String(value);
         return new Intl.DateTimeFormat('fa-IR', {
             dateStyle: 'medium',
-            timeStyle: 'short',
+            timeStyle: 'medium',
         }).format(date);
     }
 

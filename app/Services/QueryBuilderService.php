@@ -266,7 +266,7 @@ class QueryBuilderService
                 }
             }
 
-            $row['x'] = $count;
+//            $row['x'] = $count;
 //            Log::info('row value::'.gettype($row), $row);
 
             yield $row;

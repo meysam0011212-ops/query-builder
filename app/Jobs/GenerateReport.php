@@ -63,28 +63,28 @@ class GenerateReport implements ShouldQueue
 
 //            Log::info('$fileSize ', [$fileSize, $this->mb($fileSize)]);
 
-            if ($this->mb($fileSize) >= 1) {
-                $extension = 'zip';
-
-                $zip = new ZipArchive();
-
-                $zipPath = $path . '.' . $extension;
-
-                Log::info('$zipPath ' . $zipPath);
-
-                if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
-
-                    Log::info('CreateZIP ' . $zipPath);
-
-                    $zip->addFile($excelPath, basename($excelPath));
-
-                    $zip->close();
-
-                    clearstatcache(true, $zipPath);
-
-                    $fileSize = filesize($zipPath);
-                }
-            }
+//            if ($this->mb($fileSize) >= 1) {
+//                $extension = 'zip';
+//
+//                $zip = new ZipArchive();
+//
+//                $zipPath = $path . '.' . $extension;
+//
+//                Log::info('$zipPath ' . $zipPath);
+//
+//                if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
+//
+//                    Log::info('CreateZIP ' . $zipPath);
+//
+//                    $zip->addFile($excelPath, basename($excelPath));
+//
+//                    $zip->close();
+//
+//                    clearstatcache(true, $zipPath);
+//
+//                    $fileSize = filesize($zipPath);
+//                }
+//            }
 
             $this->report->update([
                 'status' => ReportStatusEnum::COMPLETED,

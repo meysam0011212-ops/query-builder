@@ -11,6 +11,76 @@ return [
     */
     'sources' => [
 
+        'vw_highlights_detailed' => [
+            'label'   => 'جزئیات هایلایت',
+            'type'    => 'view',
+            'columns' => [
+                'highlight_detail_id' => ['label' => 'شناسه جزئیات هایلایت',   'type' => 'number'],
+                'highlight_id'        => ['label' => 'شناسه هایلایت',          'type' => 'number'],
+                'event_id'            => ['label' => 'شناسه رویداد',           'type' => 'number'],
+                'event_name'          => ['label' => 'نام رویداد',             'type' => 'string'],
+                'event_class'         => ['label' => 'کلاس رویداد',            'type' => 'string'],
+                'event_type_id'       => ['label' => 'شناسه نوع رویداد',       'type' => 'number'],
+                'event_type_name'     => ['label' => 'نام نوع رویداد',         'type' => 'string'],
+                'event_date'          => ['label' => 'تاریخ رویداد',           'type' => 'string'],
+                'home_team_id'        => ['label' => 'شناسه تیم میزبان',       'type' => 'number'],
+                'home_team_name'      => ['label' => 'نام تیم میزبان',         'type' => 'string'],
+                'away_team_id'        => ['label' => 'شناسه تیم مهمان',        'type' => 'number'],
+                'away_team_name'      => ['label' => 'نام تیم مهمان',          'type' => 'string'],
+                'exact_from_time'     => ['label' => 'زمان دقیق شروع',         'type' => 'string'],
+                'exact_until_time'    => ['label' => 'زمان دقیق پایان',        'type' => 'string'],
+                'from_time'           => ['label' => 'زمان شروع',              'type' => 'time'],
+                'until_time'          => ['label' => 'زمان پایان',             'type' => 'time'],
+                'show_from_time'      => ['label' => 'نمایش از زمان',          'type' => 'string'],
+                'show_until_time'     => ['label' => 'نمایش تا زمان',          'type' => 'string'],
+                'team_id'             => ['label' => 'شناسه تیم',              'type' => 'number'],
+                'team_name'           => ['label' => 'نام تیم',                'type' => 'string'],
+                'organization_id'     => ['label' => 'شناسه سازمان',           'type' => 'number'],
+                'organization_logo'   => ['label' => 'لوگوی سازمان',           'type' => 'string'],
+                'player_id'           => ['label' => 'شناسه بازیکن',           'type' => 'number'],
+                'first_name'          => ['label' => 'نام',                    'type' => 'string'],
+                'last_name'           => ['label' => 'نام خانوادگی',          'type' => 'string'],
+                'player_full_name'    => ['label' => 'نام کامل بازیکن',        'type' => 'string'],
+                'tag_id'              => ['label' => 'شناسه تگ',               'type' => 'number'],
+                'main_tag_name'       => ['label' => 'نام تگ اصلی',            'type' => 'string'],
+                'subtags_list'        => ['label' => 'لیست زیرتگ‌ها',          'type' => 'string'],
+                'detail_comment'      => ['label' => 'توضیح جزئیات',          'type' => 'string'],
+                'highlight_comment'   => ['label' => 'توضیح هایلایت',         'type' => 'string'],
+                'download_url'        => ['label' => 'آدرس دانلود',            'type' => 'string'],
+            ],
+        ],
+
+        'vw_event_report' => [
+            'label'   => 'گزارش بازی',
+            'type'    => 'view',
+            'columns' => [
+                'event_id'                  => ['label' => 'شناسه رویداد',              'type' => 'number'],
+                'event_name'                => ['label' => 'نام رویداد',                'type' => 'string'],
+                'event_date'                => ['label' => 'تاریخ رویداد',              'type' => 'string'],
+                'event_type_id'             => ['label' => 'شناسه نوع رویداد',          'type' => 'number'],
+                'event_type_name'           => ['label' => 'نام نوع رویداد',            'type' => 'string'],
+                'class'                     => ['label' => 'کلاس',                       'type' => 'string'],
+                'home_team_id'              => ['label' => 'شناسه تیم میزبان',          'type' => 'number'],
+                'home_team_name'            => ['label' => 'نام تیم میزبان',            'type' => 'string'],
+                'away_team_id'              => ['label' => 'شناسه تیم مهمان',           'type' => 'number'],
+                'away_team_name'            => ['label' => 'نام تیم مهمان',             'type' => 'string'],
+                'first_half_duration'       => ['label' => 'مدت زمان نیمه اول',         'type' => 'string'],
+                'first_half_real_duration'  => ['label' => 'مدت واقعی نیمه اول',        'type' => 'time'],
+                'second_half_duration'      => ['label' => 'مدت زمان نیمه دوم',         'type' => 'string'],
+                'second_half_real_duration' => ['label' => 'مدت واقعی نیمه دوم',        'type' => 'time'],
+                'extra1_duration'           => ['label' => 'مدت زمان وقت اضافه اول',    'type' => 'string'],
+                'extra1_real_duration'      => ['label' => 'مدت واقعی وقت اضافه اول',   'type' => 'time'],
+                'extra2_duration'           => ['label' => 'مدت زمان وقت اضافه دوم',    'type' => 'string'],
+                'extra2_real_duration'      => ['label' => 'مدت واقعی وقت اضافه دوم',   'type' => 'time'],
+                'third_duration'            => ['label' => 'مدت زمان وقت سوم',          'type' => 'string'],
+                'third_real_duration'       => ['label' => 'مدت واقعی وقت سوم',         'type' => 'time'],
+                'duration'                  => ['label' => 'مدت کل',                     'type' => 'number'],
+                'real_duration'             => ['label' => 'مدت واقعی',                  'type' => 'time'],
+                'competition_id'            => ['label' => 'شناسه رقابت',               'type' => 'number'],
+                'competition_name'          => ['label' => 'نام رقابت',                 'type' => 'string'],
+            ],
+        ],
+
         'players' => [
             'label'   => 'بازیکنان',
             'type'    => 'table',
@@ -34,6 +104,7 @@ return [
                 'tunnel_org_id'      => ['label' => 'آیدی سازمان تونل',   'type' => 'number'],
                 'updated_at'         => ['label' => 'تاریخ بروزرسانی',     'type' => 'datetime'],
                 'user_name'          => ['label' => 'نام کاربری',          'type' => 'string'],
+                'password'          => ['label' => 'پسورد',          'type' => 'string'],
             ],
         ],
 
@@ -55,6 +126,34 @@ return [
                 'tunnel'          => ['label' => 'تونل',                'type' => 'boolean'],
                 'updated_at'      => ['label' => 'تاریخ بروزرسانی',     'type' => 'datetime'],
                 'user_name'       => ['label' => 'نام کاربری',          'type' => 'string'],
+            ],
+        ],
+
+        'player_team' => [
+            'label'   => 'بازیکن-تیم',
+            'type'    => 'table',
+            'columns' => [
+                'id'          => ['label' => 'آیدی',           'type' => 'number'],
+                'is_active'   => ['label' => 'فعال',            'type' => 'boolean'],
+                'is_merged'   => ['label' => 'ادغام شده',       'type' => 'boolean'],
+                'number'      => ['label' => 'شماره',           'type' => 'number'],
+                'player_id'   => ['label' => 'آیدی بازیکن',    'type' => 'number'],
+                'position_id' => ['label' => 'آیدی موقعیت',    'type' => 'number'],
+                'team_id'     => ['label' => 'آیدی تیم',       'type' => 'number'],
+            ],
+        ],
+
+        'positions' => [
+            'label'   => 'موقعیتها',
+            'type'    => 'table',
+            'columns' => [
+                'abbr'        => ['label' => 'مخفف',             'type' => 'string'],
+                'created_at'  => ['label' => 'تاریخ ایجاد',      'type' => 'datetime'],
+                'id'          => ['label' => 'آیدی',            'type' => 'number'],
+                'name'        => ['label' => 'نام',              'type' => 'string'],
+                'parent_name' => ['label' => 'نام والد',         'type' => 'string'],
+                'sport_id'    => ['label' => 'آیدی ورزش',       'type' => 'number'],
+                'updated_at'  => ['label' => 'تاریخ بروزرسانی',  'type' => 'datetime'],
             ],
         ],
 
@@ -100,18 +199,18 @@ return [
             ],
         ],
 
-        'export_test_data' => [
-            'label'   => 'دیتای تست',
-            'type'    => 'table',
-            'columns' => [
-                'id' => ['label' => 'آیدی',               'type' => 'number'],
-                'name' => ['label' => 'نام',               'type' => 'string'],
-                'email' => ['label' => 'ایمیل',               'type' => 'string'],
-                'description' => ['label' => 'توضیحات',               'type' => 'string'],
-                'payload' => ['label' => 'پیلود',               'type' => 'string'],
-                'created_at' => ['label' => 'تاریخ ساخت',               'type' => 'datetime'],
-            ]
-        ],
+//        'export_test_data' => [
+//            'label'   => 'دیتای تست',
+//            'type'    => 'table',
+//            'columns' => [
+//                'id' => ['label' => 'آیدی',               'type' => 'number'],
+//                'name' => ['label' => 'نام',               'type' => 'string'],
+//                'email' => ['label' => 'ایمیل',               'type' => 'string'],
+//                'description' => ['label' => 'توضیحات',               'type' => 'string'],
+//                'payload' => ['label' => 'پیلود',               'type' => 'string'],
+//                'created_at' => ['label' => 'تاریخ ساخت',               'type' => 'datetime'],
+//            ]
+//        ],
 
 //        'events' => [
 //            'label'   => 'مسابقات',
@@ -186,7 +285,7 @@ return [
     | Join Constraints
     |--------------------------------------------------------------------------
     */
-    'max_joins'        => 3,
+    'max_joins'        => 7,
     'max_conditions'   => 10,
     'max_result_rows'   => 100,
     'limitation_time_for_export'   => 60, // The user have to wait the time to export file the same query again

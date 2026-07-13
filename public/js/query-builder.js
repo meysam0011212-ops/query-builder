@@ -1373,22 +1373,21 @@
     }
 
     function subscribeToReport(reportId) {
-        if (!window.pusher || !reportId) return;
+        if (!window.Echo || !reportId) return;
 
-        const channelName = `private-reports.${reportId}`;
-        if (State.activeReportChannel && State.activeReportChannel.name === channelName) return;
+        // Echo adds the `private-` prefix automatically; store the base name.
+        const channelName = `reports.${reportId}`;
+        if (State.activeReportChannel === channelName) return;
 
         if (State.activeReportChannel) {
             try {
-                State.activeReportChannel.unbind_all();
-                window.pusher.unsubscribe(State.activeReportChannel.name);
+                window.Echo.leaveChannel(`private-${State.activeReportChannel}`);
             } catch (e) {
                 // ignore stale channel teardown
             }
         }
 
-        const channel = window.pusher.subscribe(channelName);
-        State.activeReportChannel = channel;
+        State.activeReportChannel = channelName;
         State.activeReportId = reportId;
 
         const handleUpdate = payload => {
@@ -1403,27 +1402,11 @@
             }
         };
 
-        const maybeHandle = (eventName, payload) => {
-            if (!eventName) return;
-
-            const name = String(eventName);
-            const lowered = name.toLowerCase();
-            if (
-                lowered === 'reports.update' ||
-                lowered.includes('reportevent') ||
-                lowered.includes('report') ||
-                lowered.includes('update')
-            ) {
-                handleUpdate(payload);
-            }
-        };
-
-        channel.bind('reports.update', handleUpdate);
-        channel.bind('ReportEvent', handleUpdate);
-        channel.bind('App\\Events\\ReportEvent', handleUpdate);
-        if (typeof channel.bind_global === 'function') {
-            channel.bind_global(maybeHandle);
-        }
+        // `broadcastAs()` sets the wire event name to `reports.update`; Echo
+        // expects a leading dot for custom names. Keep both as a fallback.
+        window.Echo.private(channelName)
+            .listen('.reports.update', handleUpdate)
+            .listen('reports.update', handleUpdate);
     }
 
     function openReportModal(reportLike, force = false) {

@@ -8,18 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/query-builder.css') }}">
-    <script src="https://js.pusher.com/8.4.0/pusher.min.js"></script>
-    <script>
-        window.pusher = new Pusher('a7651640835f79aa963a', {
-            cluster: 'ap2',
-            authEndpoint: '/broadcasting/auth',
-            auth: {
-                headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                }
-            }
-        });
-    </script>
+    @vite(['resources/js/bootstrap.js'])
 </head>
 <body>
 <div id="app">

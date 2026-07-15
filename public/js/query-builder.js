@@ -434,7 +434,7 @@
                 updateDslPreview();
             });
 
-            if (hasGroupBy) {
+            if (hasGroupBy || item.aggregate) {
                 const aggSel = document.createElement('select');
                 aggSel.className = 'select-aggregate';
                 ['', 'AVG', 'BIT_AND', 'BIT_OR', 'BIT_XOR', 'COUNT', 'COUNT DISTINCT', 'GROUP_CONCAT', 'JSON_ARRAYAGG', 'JSON_OBJECTAGG', 'MAX', 'MIN', 'STD', 'STDDEV', 'STDDEV_POP', 'STDDEV_SAMP', 'SUM', 'VAR_POP', 'VAR_SAMP', 'VARIANCE'].forEach(fn => {
@@ -446,7 +446,12 @@
                 });
                 aggSel.addEventListener('change', () => {
                     State.select[i].aggregate = aggSel.value || null;
+                    if (State.select[i].aggregate) {
+                        State.groupBy = State.groupBy.filter(g => !(g.source === item.source && g.column === item.column));
+                    }
                     renderSelectTags();
+                    renderGroupbyTags();
+                    updateGroupbyZone();
                     updateDslPreview();
                 });
                 wrapper.append(tag, aggSel);
@@ -786,6 +791,12 @@
             const inSelect = State.select.some(s => s.source === data.source && s.column === data.column);
             if (!inSelect) {
                 showToast('A column must be in the SELECT section before it can be added to GROUP BY.', 'error');
+                return;
+            }
+
+            const selectItem = State.select.find(s => s.source === data.source && s.column === data.column);
+            if (selectItem && selectItem.aggregate) {
+                showToast('Columns with an aggregate function cannot be added to GROUP BY.', 'error');
                 return;
             }
 

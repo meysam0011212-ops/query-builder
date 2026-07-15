@@ -49,6 +49,9 @@
         btnRun:           $('btn-run'),
         btnSave:           $('btn-save'),
         btnExport:        $('btn-export'),
+        btnEditTitle:     $('btn-edit-title'),
+        btnDeleteQuery:   $('btn-delete-query'),
+        btnSaveAs:        $('btn-save-as'),
         btnReset:         $('btn-reset'),
         btnCloseResults:  $('btn-close-results'),
         btnRefreshReports: $('btn-refresh-reports'),
@@ -85,6 +88,8 @@
         reportModalMessage: $('report-modal-message'),
         reportModalDownload: $('report-modal-download'),
     };
+
+    const CURRENT_USER_ID = parseInt(document.querySelector('meta[name="auth-user-id"]')?.content, 10) || null;
 
     // =========================================================
     // Pagination state
@@ -258,6 +263,7 @@
             const item = document.createElement('div');
             item.className = 'saved-query-item';
             item.dataset.id = query.id;
+            item.dataset.userId = query.user_id ?? '';
             if (String(State.activeSavedQueryId) === String(query.id)) {
                 item.classList.add('is-active');
             }
@@ -1020,21 +1026,11 @@
         });
 
         DOM.btnReset.addEventListener('click', () => {
-            Object.assign(State, {
-                from: null, select: [], joins: [], conditions: [], orderBy: null,
-                savedQueries: State.savedQueries,
-                activeSavedQueryId: null,
-                joinIdSeq: 0, condIdSeq: 0,
-            });
-            renderFromTag();
-            renderSelectTags();
-            renderJoins();
-            renderConditions();
-            renderOrderbyTag();
+            State.activeSavedQueryId = null;
+            resetBuilderState();
             updateQueryUrlParam(null);
             updateQueryLabel();
             updateButtons();
-            updateDslPreview();
             DOM.resultsSection.style.display = 'none';
         });
 
@@ -1074,6 +1070,18 @@
                     });
                 }
             });
+        }
+
+        if (DOM.btnEditTitle) {
+            DOM.btnEditTitle.addEventListener('click', handleEditTitle);
+        }
+
+        if (DOM.btnDeleteQuery) {
+            DOM.btnDeleteQuery.addEventListener('click', handleDeleteQuery);
+        }
+
+        if (DOM.btnSaveAs) {
+            DOM.btnSaveAs.addEventListener('click', handleSaveAs);
         }
     }
 
@@ -1206,6 +1214,24 @@
         DOM.btnExport.disabled      = !hasFrom || !hasQueryId;
         DOM.btnAddJoin.disabled     = !hasFrom;
         DOM.btnAddCondition.disabled = !hasFrom;
+
+        const activeQuery = hasQueryId
+            ? State.savedQueries.find(q => String(q.id) === String(State.activeSavedQueryId))
+            : null;
+        const isOwner = activeQuery && CURRENT_USER_ID !== null && Number(activeQuery.user_id) === CURRENT_USER_ID;
+
+        if (DOM.btnEditTitle) {
+            DOM.btnEditTitle.style.display = hasQueryId ? 'inline-flex' : 'none';
+            DOM.btnEditTitle.disabled = !hasQueryId || !isOwner;
+        }
+        if (DOM.btnDeleteQuery) {
+            DOM.btnDeleteQuery.style.display = hasQueryId ? 'inline-flex' : 'none';
+            DOM.btnDeleteQuery.disabled = !hasQueryId || !isOwner;
+        }
+        if (DOM.btnSaveAs) {
+            DOM.btnSaveAs.style.display = hasQueryId && !isOwner ? 'inline-flex' : 'none';
+            DOM.btnSaveAs.disabled = !hasQueryId || isOwner;
+        }
     }
 
     function updateQueryUrlParam(queryId = State.activeSavedQueryId) {
@@ -1802,6 +1828,132 @@
             DOM.requestLoadingOverlay.classList.remove('is-visible');
             DOM.requestLoadingOverlay.setAttribute('aria-hidden', 'true');
         }
+    }
+
+    // =========================================================
+    // Edit Title / Delete / Save As
+    // =========================================================
+    async function handleEditTitle() {
+        if (!State.activeSavedQueryId) return;
+
+        const activeQuery = State.savedQueries.find(q => String(q.id) === String(State.activeSavedQueryId));
+        if (!activeQuery) return;
+
+        const defaultTitle = activeQuery.title || '';
+        const newTitle = window.prompt('Enter new query title', defaultTitle);
+        if (newTitle === null) return;
+
+        const trimmed = newTitle.trim();
+        if (!trimmed) {
+            showToast('Query title is required', 'error');
+            return;
+        }
+
+        setButtonLoading(DOM.btnEditTitle, true);
+        try {
+            const res = await apiFetch('PUT', `/api/query-builder/saved/${State.activeSavedQueryId}/title`, {
+                title: trimmed,
+            }, 'Updating title');
+
+            const idx = State.savedQueries.findIndex(q => String(q.id) === String(State.activeSavedQueryId));
+            if (idx >= 0) {
+                State.savedQueries[idx].title = trimmed;
+            }
+
+            renderSavedQueries();
+            updateQueryLabel();
+            showToast(res.message || 'Title updated', 'success');
+        } catch (e) {
+            showToast(e.message || 'Error updating title', 'error');
+        } finally {
+            setButtonLoading(DOM.btnEditTitle, false);
+        }
+    }
+
+    async function handleDeleteQuery() {
+        if (!State.activeSavedQueryId) return;
+
+        const activeQuery = State.savedQueries.find(q => String(q.id) === String(State.activeSavedQueryId));
+        if (!activeQuery) return;
+
+        const confirmed = window.confirm(`Delete query "${activeQuery.title || 'Untitled'}"? This cannot be undone.`);
+        if (!confirmed) return;
+
+        setButtonLoading(DOM.btnDeleteQuery, true);
+        try {
+            await apiFetch('DELETE', `/api/query-builder/saved/${State.activeSavedQueryId}`, null, 'Deleting query');
+
+            State.savedQueries = State.savedQueries.filter(q => String(q.id) !== String(State.activeSavedQueryId));
+            State.activeSavedQueryId = null;
+
+            resetBuilderState();
+            await loadSavedQueries();
+            updateQueryLabel();
+            updateButtons();
+            updateQueryUrlParam(null);
+            DOM.resultsSection.style.display = 'none';
+            showToast('Query deleted', 'success');
+        } catch (e) {
+            showToast(e.message || 'Error deleting query', 'error');
+        } finally {
+            setButtonLoading(DOM.btnDeleteQuery, false);
+        }
+    }
+
+    async function handleSaveAs() {
+        if (!State.activeSavedQueryId) return;
+
+        const dsl = buildDsl();
+        if (!dsl) return;
+
+        const activeQuery = State.savedQueries.find(q => String(q.id) === String(State.activeSavedQueryId));
+        const defaultTitle = activeQuery?.title ? `${activeQuery.title} (copy)` : suggestQueryTitle(dsl);
+
+        const newTitle = window.prompt('Enter title for the copy', defaultTitle);
+        if (newTitle === null) return;
+
+        const trimmed = newTitle.trim();
+        if (!trimmed) {
+            showToast('Query title is required', 'error');
+            return;
+        }
+
+        setButtonLoading(DOM.btnSaveAs, true);
+        try {
+            const res = await apiFetch('POST', '/api/query-builder/save', {
+                query: dsl,
+                title: trimmed,
+                query_id: null,
+            }, 'Saving copy');
+
+            const savedQuery = res.data;
+            if (savedQuery) {
+                State.activeSavedQueryId = savedQuery.id;
+                updateQueryUrlParam(savedQuery.id);
+                await loadSavedQueries();
+                updateQueryLabel();
+                updateButtons();
+            }
+
+            showToast(res.message || 'Query saved as copy', 'success');
+        } catch (e) {
+            showToast(e.message || 'Error saving query', 'error');
+        } finally {
+            setButtonLoading(DOM.btnSaveAs, false);
+        }
+    }
+
+    function resetBuilderState() {
+        Object.assign(State, {
+            from: null, select: [], joins: [], conditions: [], orderBy: null,
+            joinIdSeq: 0, condIdSeq: 0,
+        });
+        renderFromTag();
+        renderSelectTags();
+        renderJoins();
+        renderConditions();
+        renderOrderbyTag();
+        updateDslPreview();
     }
 
     // =========================================================

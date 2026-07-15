@@ -52,13 +52,61 @@ class QueryBuilderController extends Controller
     }
 
     // -------------------------------------------------------------------------
+    // PUT /api/query-builder/saved/{id}/title
+    // -------------------------------------------------------------------------
+
+    public function updateTitle(Request $request, int $id): JsonResponse
+    {
+        $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+        ]);
+
+        try {
+            $query = $this->service->updateTitle($request->user()->id, $id, $request->input('title'));
+
+            return response()->json([
+                'message' => 'Query title updated',
+                'data'    => [
+                    'id'    => $query->id,
+                    'title' => $query->title,
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json([
+                'message' => 'Error updating query title',
+            ], 500);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // DELETE /api/query-builder/saved/{id}
+    // -------------------------------------------------------------------------
+
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        try {
+            $this->service->deleteQuery($request->user()->id, $id);
+
+            return response()->json([
+                'message' => 'Query deleted',
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json([
+                'message' => 'Error deleting query',
+            ], 500);
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // GET /api/query-builder/saved
     // -------------------------------------------------------------------------
 
     public function saved(Request $request): JsonResponse
     {
         return response()->json([
-            'data' => $this->service->getSavedQueries($request->user()->id),
+            'data' => $this->service->getSavedQueries(),
         ]);
     }
 

@@ -50,6 +50,12 @@ Route::middleware(['auth:sanctum'])->prefix('query-builder')->name('query-builde
 
     Route::get('saved/search', [QueryBuilderController::class, 'searchSaved'])
         ->name('saved.search');
+
+    Route::put('saved/{id}/title', [QueryBuilderController::class, 'updateTitle'])
+        ->name('saved.update-title');
+
+    Route::delete('saved/{id}', [QueryBuilderController::class, 'destroy'])
+        ->name('saved.destroy');
 });
 
 

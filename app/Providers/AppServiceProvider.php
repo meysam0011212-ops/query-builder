@@ -25,5 +25,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('update-query', function (User $user, Query $query) {
             return $user->id === $query->user_id;
         });
+
+        Gate::define('delete-query', function (User $user, Query $query) {
+            return $user->id === $query->user_id;
+        });
     }
 }

@@ -22,5 +22,11 @@ class DatabaseSeeder extends Seeder
             'email' => 'meysam0011212@gmail.com',
             'password' => '12345678',
         ]);
+
+        User::factory()->create([
+            'name' => 'Meysam',
+            'email' => 'meysam4n@gmail.com',
+            'password' => '12345678',
+        ]);
     }
 }

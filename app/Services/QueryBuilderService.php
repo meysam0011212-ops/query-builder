@@ -115,6 +115,35 @@ class QueryBuilderService
         ]);
     }
 
+    public function updateTitle(int $userId, int $queryId, string $title): Query
+    {
+        $query = Query::query()
+            ->where('user_id', $userId)
+            ->find($queryId);
+
+        if (Gate::denies('update-query', $query)) {
+            abort(403);
+        }
+
+        $query->fill(['title' => $title]);
+        $query->save();
+
+        return $query;
+    }
+
+    public function deleteQuery(int $userId, int $queryId): bool
+    {
+        $query = Query::query()
+            ->where('user_id', $userId)
+            ->find($queryId);
+
+        if (Gate::denies('delete-query', $query)) {
+            abort(403);
+        }
+
+        return $query->delete();
+    }
+
     public function export(array $dsl, int $userId, int $queryId): Report
     {
         try {
@@ -147,15 +176,15 @@ class QueryBuilderService
     /**
      * ذخیره‌های کاربر را برای نمایش در UI برمی‌گرداند
      */
-    public function getSavedQueries(int $userId): array
+    public function getSavedQueries(): array
     {
         return Query::query()
-            ->where('user_id', $userId)
             ->with('user')
             ->latest()
             ->get(['id', 'user_id', 'title', 'query', 'created_at', 'updated_at'])
             ->map(fn (Query $query) => [
                 'id'         => $query->id,
+                'user_id'    => $query->user_id,
                 'title'      => $query->title,
                 'query'      => $query->query,
                 'user_name'  => $query->user?->name,
@@ -180,6 +209,7 @@ class QueryBuilderService
         return $query->get(['id', 'user_id', 'title', 'query', 'created_at', 'updated_at'])
             ->map(fn (Query $query) => [
                 'id'         => $query->id,
+                'user_id'    => $query->user_id,
                 'title'      => $query->title,
                 'query'      => $query->query,
                 'user_name'  => $query->user?->name,

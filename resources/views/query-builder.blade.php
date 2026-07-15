@@ -213,6 +213,7 @@
         <section id="results-section">
             <div id="results-header">
                 <span id="results-count"></span>
+                <div id="results-pagination"></div>
                 <button id="btn-close-results" class="btn btn-ghost btn-sm">Close</button>
             </div>
             <div id="results-table-wrap">
@@ -221,7 +222,6 @@
                     <tbody id="results-tbody"></tbody>
                 </table>
             </div>
-            <div id="results-pagination"></div>
         </section>
 
         <!-- Error Toast -->

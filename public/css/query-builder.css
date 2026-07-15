@@ -29,6 +29,7 @@
     --badge-join:    #3a2060;
     --badge-where:   #3a2010;
     --badge-order:   #1a2a3a;
+    --badge-groupby: #2a1a3a;
 
     --radius-sm:  4px;
     --radius-md:  8px;
@@ -662,6 +663,20 @@ body {
 .badge-join   { background: var(--badge-join);    color: var(--accent-purple); border: 1px solid rgba(188,140,255,.2); }
 .badge-where  { background: var(--badge-where);   color: var(--accent-orange); border: 1px solid rgba(210,153,34,.2); }
 .badge-order  { background: var(--badge-order);   color: var(--accent-teal);   border: 1px solid rgba(57,197,207,.2); }
+.badge-groupby { background: var(--badge-groupby); color: var(--accent-purple); border: 1px solid rgba(188,140,255,.2); }
+
+.zone-groupby.is-disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+.zone-groupby.is-disabled .drop-area {
+    cursor: not-allowed;
+}
+
+.zone-hint-groupby.is-hidden {
+    display: none;
+}
 
 .zone-hint {
     font-size: .75rem;
@@ -739,6 +754,34 @@ body {
     margin-right: 2px;
 }
 .tag-remove:hover { color: var(--accent-red); }
+
+.select-tag-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.select-aggregate {
+    font-size: .7rem;
+    padding: 2px 4px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-base);
+    color: var(--accent-purple);
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.select-aggregate:focus {
+    outline: 1px solid rgba(188,140,255,.4);
+    border-color: rgba(188,140,255,.5);
+}
+
+.select-tag-wrap:has(.select-aggregate[value]:not([value=""])) .dropped-tag {
+    border-color: rgba(188,140,255,.35);
+    background: rgba(188,140,255,.08);
+}
 
 /* ============================================================
    Join Row

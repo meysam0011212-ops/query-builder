@@ -23,6 +23,7 @@
         select:     [],       // [{ source, column, label }]
         joins:      [],       // [{ id, type, source, on: { leftSource, leftCol, rightSource, rightCol } }]
         conditions: [],       // [{ id, source, column, colType, operator, value, logic }]
+        groupBy:     [],       // [{ source, column, label }]
         orderBy:    null,     // { source, column, label, direction }
 
         joinIdSeq:  0,
@@ -42,6 +43,8 @@
         dropSelect:       $('drop-select'),
         dropOrderby:      $('drop-orderby'),
         orderbyControls:  $('orderby-controls'),
+        dropGroupby:      $('drop-groupby'),
+        zoneGroupby:      $('zone-groupby'),
         joinList:         $('join-list'),
         conditionList:    $('condition-list'),
         btnAddJoin:       $('btn-add-join'),
@@ -399,7 +402,7 @@
             const exists = State.select.some(s => s.source === data.source && s.column === data.column);
             if (exists) { showToast('This column has already been added', 'error'); return; }
 
-            State.select.push({ source: data.source, column: data.column, label: data.label });
+            State.select.push({ source: data.source, column: data.column, label: data.label, aggregate: null });
             renderSelectTags();
             updateDslPreview();
         });
@@ -418,14 +421,40 @@
             return;
         }
 
+        const hasGroupBy = State.groupBy.length > 0;
+
         DOM.dropSelect.classList.add('has-content');
         State.select.forEach((item, i) => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'select-tag-wrap';
+
             const tag = makeDroppedTag(item.source, item.column, item.label, () => {
                 State.select.splice(i, 1);
                 renderSelectTags();
                 updateDslPreview();
             });
-            DOM.dropSelect.appendChild(tag);
+
+            if (hasGroupBy) {
+                const aggSel = document.createElement('select');
+                aggSel.className = 'select-aggregate';
+                ['', 'AVG', 'BIT_AND', 'BIT_OR', 'BIT_XOR', 'COUNT', 'COUNT DISTINCT', 'GROUP_CONCAT', 'JSON_ARRAYAGG', 'JSON_OBJECTAGG', 'MAX', 'MIN', 'STD', 'STDDEV', 'STDDEV_POP', 'STDDEV_SAMP', 'SUM', 'VAR_POP', 'VAR_SAMP', 'VARIANCE'].forEach(fn => {
+                    const opt = document.createElement('option');
+                    opt.value = fn;
+                    opt.textContent = fn || '—';
+                    if ((item.aggregate || '') === fn) opt.selected = true;
+                    aggSel.appendChild(opt);
+                });
+                aggSel.addEventListener('change', () => {
+                    State.select[i].aggregate = aggSel.value || null;
+                    renderSelectTags();
+                    updateDslPreview();
+                });
+                wrapper.append(tag, aggSel);
+            } else {
+                wrapper.append(tag);
+            }
+
+            DOM.dropSelect.appendChild(wrapper);
         });
     }
 
@@ -523,6 +552,8 @@
 
             DOM.joinList.appendChild(row);
         });
+
+        updateGroupbyZone();
     }
 
     function getAllAvailableColumns(upToJoinIndex) {
@@ -740,6 +771,76 @@
     }
 
     // =========================================================
+    // GROUP BY zone
+    // =========================================================
+    function bindGroupbyZone() {
+        bindDropArea(DOM.dropGroupby, (data) => {
+            if (!State.from) { showToast('Please set the main table (FROM) first', 'error'); return; }
+            if (!State.joins.length) { showToast('Add a JOIN first to use GROUP BY', 'error'); return; }
+            if (data.type !== 'column') { showToast('You must drop a column', 'error'); return; }
+            if (!isColumnAllowedForCondition(data.source)) {
+                showToast('This column is from a table not in FROM or JOINs and cannot be used in GROUP BY.', 'error');
+                return;
+            }
+
+            const inSelect = State.select.some(s => s.source === data.source && s.column === data.column);
+            if (!inSelect) {
+                showToast('A column must be in the SELECT section before it can be added to GROUP BY.', 'error');
+                return;
+            }
+
+            const exists = State.groupBy.some(g => g.source === data.source && g.column === data.column);
+            if (exists) { showToast('This column has already been added to GROUP BY', 'error'); return; }
+
+            State.groupBy.push({ source: data.source, column: data.column, label: data.label });
+            renderGroupbyTags();
+            renderSelectTags();
+            updateDslPreview();
+        });
+    }
+
+    function renderGroupbyTags() {
+        DOM.dropGroupby.innerHTML = '';
+
+        if (!State.groupBy.length) {
+            DOM.dropGroupby.classList.remove('has-content');
+            DOM.dropGroupby.innerHTML = `
+                <div class="drop-placeholder">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                    <span>Group by columns</span>
+                </div>`;
+            return;
+        }
+
+        DOM.dropGroupby.classList.add('has-content');
+        State.groupBy.forEach((item, i) => {
+            const tag = makeDroppedTag(item.source, item.column, item.label, () => {
+                State.groupBy.splice(i, 1);
+                renderGroupbyTags();
+                renderSelectTags();
+                updateDslPreview();
+            });
+            DOM.dropGroupby.appendChild(tag);
+        });
+    }
+
+    function updateGroupbyZone() {
+        const hasJoins = State.joins.length > 0;
+        if (DOM.zoneGroupby) {
+            DOM.zoneGroupby.classList.toggle('is-disabled', !hasJoins);
+        }
+        const hint = DOM.zoneGroupby?.querySelector('.zone-hint-groupby');
+        if (hint) {
+            hint.classList.toggle('is-hidden', hasJoins);
+        }
+        if (!hasJoins && State.groupBy.length) {
+            State.groupBy = [];
+            renderGroupbyTags();
+            updateDslPreview();
+        }
+    }
+
+    // =========================================================
     // ORDER BY zone
     // =========================================================
     function bindOrderbyZone() {
@@ -803,7 +904,11 @@
         const dsl = { from: State.from.source };
 
         if (State.select.length) {
-            dsl.select = State.select.map(s => ({ source: s.source, column: s.column }));
+            dsl.select = State.select.map(s => {
+                const item = { source: s.source, column: s.column };
+                if (s.aggregate) item.aggregate = s.aggregate;
+                return item;
+            });
         }
 
         if (State.joins.length) {
@@ -839,6 +944,10 @@
             }
         }
 
+        if (State.groupBy.length) {
+            dsl.group_by = State.groupBy.map(g => ({ source: g.source, column: g.column }));
+        }
+
         if (State.orderBy) {
             dsl.order_by = {
                 source:    State.orderBy.source,
@@ -864,6 +973,7 @@
             source: item.source,
             column: item.column,
             label: getColumnLabel(item.source, item.column),
+            aggregate: item.aggregate || null,
         }));
 
         State.joins = (dsl.joins || []).map((join, index) => ({
@@ -889,6 +999,12 @@
             logic: cond.logic || 'AND',
         }));
 
+        State.groupBy = (dsl.group_by || []).map(item => ({
+            source: item.source,
+            column: item.column,
+            label: getColumnLabel(item.source, item.column),
+        }));
+
         State.orderBy = dsl.order_by
             ? {
                 source: dsl.order_by.source,
@@ -905,7 +1021,9 @@
         renderSelectTags();
         renderJoins();
         renderConditions();
+        renderGroupbyTags();
         renderOrderbyTag();
+        updateGroupbyZone();
         updateButtons();
         updateDslPreview();
     }
@@ -1945,14 +2063,16 @@
 
     function resetBuilderState() {
         Object.assign(State, {
-            from: null, select: [], joins: [], conditions: [], orderBy: null,
+            from: null, select: [], joins: [], conditions: [], groupBy: [], orderBy: null,
             joinIdSeq: 0, condIdSeq: 0,
         });
         renderFromTag();
         renderSelectTags();
         renderJoins();
         renderConditions();
+        renderGroupbyTags();
         renderOrderbyTag();
+        updateGroupbyZone();
         updateDslPreview();
     }
 
@@ -1991,10 +2111,12 @@
         bindSelectZone();
         bindJoinControls();
         bindConditionControls();
+        bindGroupbyZone();
         bindOrderbyZone();
         bindRunExport();
         bindSidebarTabs();
         bindSourceSearch();
+        updateGroupbyZone();
 
         if (DOM.copyQueryUrlBtn) {
             DOM.copyQueryUrlBtn.addEventListener('click', copyCurrentQueryUrl);

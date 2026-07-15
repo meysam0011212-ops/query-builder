@@ -239,15 +239,16 @@ class QueryBuilderService
 
         [$sql, $bindings] = $this->buildSql($dsl, $perPage, $offset);
 
-        Log::info('sql', [
-            'sql' => $sql
+        Log::debug('sql', [
+            'sql' => $sql,
+            'bindings' => $bindings
         ]);
 
-        Log::info('Before query', [
+        Log::debug('Before query', [
             'memory' => memory_get_usage(true)
         ]);
         $rows = DB::connection('mysql2')->select($sql, $bindings);
-        Log::info('After query', [
+        Log::debug('After query', [
             'memory' => memory_get_usage(true)
         ]);
 
@@ -321,14 +322,22 @@ class QueryBuilderService
 
         $bindings = array_merge($bindings, $joinBindings, $whereBindings);
 
-        $sql = "SELECT COUNT(*) as total FROM {$from}";
+        $groupBy = $dsl['group_by'] ?? [];
 
-        if ($joinSql) {
-            $sql .= " {$joinSql}";
-        }
+        if (!empty($groupBy)) {
+            [$innerSql, $innerBindings] = $this->buildSql(array_merge($dsl, ['group_by' => []]), null, null);
+            $bindings = $innerBindings;
+            $sql = "SELECT COUNT(*) as total FROM ({$innerSql}) AS __groupby_count";
+        } else {
+            $sql = "SELECT COUNT(*) as total FROM {$from}";
 
-        if ($whereSql) {
-            $sql .= " WHERE {$whereSql}";
+            if ($joinSql) {
+                $sql .= " {$joinSql}";
+            }
+
+            if ($whereSql) {
+                $sql .= " WHERE {$whereSql}";
+            }
         }
 
         return [$sql, $bindings];
@@ -355,6 +364,9 @@ class QueryBuilderService
         // ORDER BY
         $orderSql = $this->buildOrderBy($dsl['order_by'] ?? null);
 
+        // GROUP BY
+        $groupSql = $this->buildGroupBy($dsl['group_by'] ?? []);
+
         // Assemble
         $sql = "SELECT {$selectParts} FROM {$from}";
 
@@ -364,6 +376,10 @@ class QueryBuilderService
 
         if ($whereSql) {
             $sql .= " WHERE {$whereSql}";
+        }
+
+        if ($groupSql) {
+            $sql .= " GROUP BY {$groupSql}";
         }
 
         if ($orderSql) {
@@ -393,6 +409,10 @@ class QueryBuilderService
         if (!empty($dsl['select'])) {
             foreach ($dsl['select'] as $item) {
                 $this->assertAllowedColumn($item['source'], $item['column']);
+                $agg = strtoupper($item['aggregate'] ?? '');
+                if ($agg && !in_array($agg, self::ALLOWED_AGGREGATES, true)) {
+                    throw new \InvalidArgumentException("Aggregate function '{$agg}' is not allowed.");
+                }
             }
         }
 
@@ -427,6 +447,13 @@ class QueryBuilderService
             $this->assertAllowedColumn($dsl['order_by']['source'], $dsl['order_by']['column']);
             if (!in_array(strtoupper($dsl['order_by']['direction'] ?? 'ASC'), ['ASC', 'DESC'])) {
                 throw new \InvalidArgumentException('جهت مرتب‌سازی باید ASC یا DESC باشد.');
+            }
+        }
+
+        // بررسی group by
+        if (!empty($dsl['group_by'])) {
+            foreach ($dsl['group_by'] as $item) {
+                $this->assertAllowedColumn($item['source'], $item['column']);
             }
         }
     }
@@ -503,15 +530,20 @@ class QueryBuilderService
     // SQL Builder
     // -------------------------------------------------------------------------
 
+    private const ALLOWED_AGGREGATES = [
+        'AVG', 'BIT_AND', 'BIT_OR', 'BIT_XOR',
+        'COUNT', 'COUNT DISTINCT',
+        'GROUP_CONCAT', 'JSON_ARRAYAGG', 'JSON_OBJECTAGG',
+        'MAX', 'MIN', 'STD', 'STDDEV', 'STDDEV_POP', 'STDDEV_SAMP',
+        'SUM', 'VAR_POP', 'VAR_SAMP', 'VARIANCE',
+    ];
+
     private function buildSelect(array $dsl): string
     {
         $select = $dsl['select'] ?? [];
 
         if (empty($select)) {
-            // همه ستون‌های سورس اصلی
-            // این پتانسیل درخواست سنگین داره و باید خطا بده که حتما اسم ستون ها باشه
-            throw new \InvalidArgumentException('لطفاً نام ستون‌ها را مشخص کنید.');
-            //return $this->quoteIdentifier($dsl['from']) . '.*';
+            throw new \InvalidArgumentException('Please specify column names.');
         }
 
         $parts = [];
@@ -525,12 +557,25 @@ class QueryBuilderService
         $duplicateColumns = array_filter(array_count_values($columnNames), fn ($count) => $count > 1);
 
         foreach ($select as $item) {
-            $source = $item['source'] ?? '';
-            $column = $item['column'] ?? '';
-            $col    = $this->quoteIdentifier($source) . '.' . $this->quoteIdentifier($column);
-            $alias  = $item['alias'] ?? null;
+            $source    = $item['source'] ?? '';
+            $column    = $item['column'] ?? '';
+            $aggregate = strtoupper($item['aggregate'] ?? '');
+            $col       = $this->quoteIdentifier($source) . '.' . $this->quoteIdentifier($column);
+            $alias     = $item['alias'] ?? null;
 
-            if (!$alias && array_key_exists(strtolower($column), $duplicateColumns)) {
+            if ($aggregate && in_array($aggregate, self::ALLOWED_AGGREGATES, true)) {
+                if ($aggregate === 'COUNT DISTINCT') {
+                    $col = "COUNT(DISTINCT {$col})";
+                } else {
+                    $col = "{$aggregate}({$col})";
+                }
+
+                if (!$alias) {
+                    $aggSlug = str_replace(' ', '_', strtolower($aggregate));
+                    $baseAlias = $aggSlug . '_' . $this->normalizeAliasSegment($source) . '_' . $this->normalizeAliasSegment($column);
+                    $alias = $this->makeUniqueAlias($baseAlias, $usedAliases);
+                }
+            } elseif (!$alias && array_key_exists(strtolower($column), $duplicateColumns)) {
                 $baseAlias = $this->normalizeAliasSegment($source) . '_' . $this->normalizeAliasSegment($column);
                 $alias = $this->makeUniqueAlias($baseAlias, $usedAliases);
             }
@@ -618,6 +663,20 @@ class QueryBuilderService
         $direction = strtoupper($orderBy['direction'] ?? 'ASC');
 
         return "{$col} {$direction}";
+    }
+
+    private function buildGroupBy(array $groupBy): string
+    {
+        if (empty($groupBy)) {
+            return '';
+        }
+
+        $parts = [];
+        foreach ($groupBy as $item) {
+            $parts[] = $this->quoteIdentifier($item['source']) . '.' . $this->quoteIdentifier($item['column']);
+        }
+
+        return implode(', ', $parts);
     }
 
     // -------------------------------------------------------------------------

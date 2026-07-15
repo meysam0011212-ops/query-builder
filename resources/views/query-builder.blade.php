@@ -189,7 +189,21 @@
                 <div id="condition-list"></div>
             </section>
 
-            <!-- Zone 5: ORDER BY -->
+            <!-- Zone 5: GROUP BY -->
+            <section class="zone zone-groupby" id="zone-groupby">
+                <div class="zone-label">
+                    <span class="zone-badge badge-groupby">GROUP BY</span>
+                    <span class="zone-hint zone-hint-groupby">Add a JOIN first to use GROUP BY</span>
+                </div>
+                <div id="drop-groupby" class="drop-area drop-multi" data-zone="groupby">
+                    <div class="drop-placeholder">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                        <span>Group by columns</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Zone 6: ORDER BY -->
             <section class="zone" id="zone-orderby">
                 <div class="zone-label">
                     <span class="zone-badge badge-order">ORDER BY</span>

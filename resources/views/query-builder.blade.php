@@ -25,6 +25,9 @@
                 <span class="sidebar-icon">⬡</span>
                 <h2>Data Sources</h2>
             </div>
+            <div class="source-search">
+                <input type="text" id="source-search-input" class="source-search-input" placeholder="Search columns…" aria-label="Search columns">
+            </div>
             <div id="source-list">
                 <div class="skeleton-loader"></div>
                 <div class="skeleton-loader"></div>

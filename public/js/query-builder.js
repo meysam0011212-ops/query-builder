@@ -36,6 +36,7 @@
 
     const DOM = {
         sourceList:       $('source-list'),
+        sourceSearchInput:$('source-search-input'),
         savedQueryList:   $('saved-query-list'),
         dropFrom:         $('drop-from'),
         dropSelect:       $('drop-select'),
@@ -164,9 +165,7 @@
 
             const el = card.querySelector('.source-card');
             el.dataset.source = src.name;
-            el.classList.toggle('is-expanded', src.name === State.sources[0]?.name);
-            el.classList.toggle('is-collapsed', src.name !== State.sources[0]?.name);
-            el.setAttribute('aria-expanded', String(src.name === State.sources[0]?.name));
+            el.classList.add('is-collapsed');
 
             card.querySelector('.source-type-badge').textContent = src.type;
             card.querySelector('.source-card-label').textContent  = src.label;
@@ -1806,6 +1805,33 @@
     }
 
     // =========================================================
+    // Source Column Search
+    // =========================================================
+    function bindSourceSearch() {
+        if (!DOM.sourceSearchInput) return;
+
+        DOM.sourceSearchInput.addEventListener('input', () => {
+            const term = DOM.sourceSearchInput.value.trim().toLowerCase();
+            const chips = DOM.sourceList.querySelectorAll('.column-chip');
+
+            chips.forEach(chip => {
+                const label = (chip.dataset.label || chip.querySelector('.col-label')?.textContent || '').toLowerCase();
+                const colName = (chip.dataset.column || '').toLowerCase();
+
+                chip.classList.remove('is-search-match', 'is-search-hidden');
+
+                if (!term) return;
+
+                if (label.includes(term) || colName.includes(term)) {
+                    chip.classList.add('is-search-match');
+                } else {
+                    chip.classList.add('is-search-hidden');
+                }
+            });
+        });
+    }
+
+    // =========================================================
     // Global Events
     // =========================================================
     function bindGlobalEvents() {
@@ -1816,6 +1842,7 @@
         bindOrderbyZone();
         bindRunExport();
         bindSidebarTabs();
+        bindSourceSearch();
 
         if (DOM.copyQueryUrlBtn) {
             DOM.copyQueryUrlBtn.addEventListener('click', copyCurrentQueryUrl);

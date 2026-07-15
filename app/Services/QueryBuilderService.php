@@ -261,7 +261,7 @@ class QueryBuilderService
                 if ($report) {
                     $report->processed_records = $count;
                     $report->save();
-                    Log::info('Report Payload', ($report->asDTO()->toArray()));
+                    Log::debug('Report Payload', ($report->asDTO()->toArray()));
                     event(new ReportEvent($report->asDTO()));
                 }
             }

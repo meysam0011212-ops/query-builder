@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,15 +15,15 @@
     <!-- Sidebar: Sources -->
     <aside id="sidebar">
         <div class="sidebar-tabs" role="tablist" aria-label="Sidebar views">
-            <button type="button" class="sidebar-tab is-active" data-sidebar-tab="builder" role="tab" aria-selected="true">منابع</button>
-            <button type="button" class="sidebar-tab" data-sidebar-tab="queries" role="tab" aria-selected="false">کوئری‌ها</button>
-            <button type="button" class="sidebar-tab" data-sidebar-tab="reports" role="tab" aria-selected="false">گزارش‌ها</button>
+            <button type="button" class="sidebar-tab is-active" data-sidebar-tab="builder" role="tab" aria-selected="true">Sources</button>
+            <button type="button" class="sidebar-tab" data-sidebar-tab="queries" role="tab" aria-selected="false">Queries</button>
+            <button type="button" class="sidebar-tab" data-sidebar-tab="reports" role="tab" aria-selected="false">Reports</button>
         </div>
 
         <div class="sidebar-panel is-active" data-sidebar-panel="builder" role="tabpanel">
             <div class="sidebar-header">
                 <span class="sidebar-icon">⬡</span>
-                <h2>منابع داده</h2>
+                <h2>Data Sources</h2>
             </div>
             <div id="source-list">
                 <div class="skeleton-loader"></div>
@@ -35,28 +35,28 @@
         <div class="sidebar-panel" data-sidebar-panel="queries" role="tabpanel">
             <div class="sidebar-panel-header">
                 <div class="sidebar-panel-header-title-wrap">
-                    <h2 class="sidebar-panel-title">کوئری‌های ذخیره‌شده</h2>
+                    <h2 class="sidebar-panel-title">Saved Queries</h2>
                     <div class="saved-query-search">
-                        <input type="text" id="saved-query-search-input" class="saved-query-search-input" placeholder="جستجو در عنوان کوئری" aria-label="جستجو در عنوان کوئری">
-                        <button type="button" id="btn-search-saved-queries" class="btn btn-ghost btn-sm" aria-label="جستجو در کوئری‌های ذخیره‌شده">جستجو</button>
+                        <input type="text" id="saved-query-search-input" class="saved-query-search-input" placeholder="Search query title" aria-label="Search query title">
+                        <button type="button" id="btn-search-saved-queries" class="btn btn-ghost btn-sm" aria-label="Search saved queries">Search</button>
                     </div>
                 </div>
-                <button type="button" id="btn-refresh-saved-queries" class="btn btn-ghost btn-sm" aria-label="بارگذاری مجدد کوئری‌های ذخیره‌شده">
+                <button type="button" id="btn-refresh-saved-queries" class="btn btn-ghost btn-sm" aria-label="Reload saved queries">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-                    تازه‌سازی
+                    Refresh
                 </button>
             </div>
             <div id="saved-query-list" class="saved-query-list">
-                <div class="saved-query-empty">هنوز کوئری ذخیره نشده است</div>
+                <div class="saved-query-empty">No saved query yet</div>
             </div>
         </div>
 
         <div class="sidebar-panel" data-sidebar-panel="reports" role="tabpanel">
             <div class="sidebar-panel-header">
-                <h2 class="sidebar-panel-title">گزارش‌ها</h2>
-                <button type="button" id="btn-refresh-reports" class="btn btn-ghost btn-sm" aria-label="بارگذاری مجدد گزارش‌ها">
+                <h2 class="sidebar-panel-title">Reports</h2>
+                <button type="button" id="btn-refresh-reports" class="btn btn-ghost btn-sm" aria-label="Reload reports">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-                    تازه‌سازی
+                    Refresh
                 </button>
             </div>
             <div class="reports-table-wrap">
@@ -64,15 +64,15 @@
                     <thead>
                     <tr>
                         <th>id</th>
-                        <th>نام کاربر</th>
-                        <th>تعداد دانلود</th>
-                        <th>وضعیت</th>
-                        <th>زمان شروع</th>
-                        <th>زمان پایان</th>
+                        <th>User Name</th>
+                        <th>Download Count</th>
+                        <th>Status</th>
+                        <th>Start Time</th>
+                        <th>End Time</th>
                     </tr>
                     </thead>
                     <tbody id="reports-tbody">
-                        <tr><td colspan="7" class="reports-table-empty">هنوز گزارشی بارگذاری نشده است</td></tr>
+                    <tr><td colspan="7" class="reports-table-empty">No report loaded yet</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -87,7 +87,7 @@
             <div class="topbar-brand">
                 <span class="brand-dot"></span>
                 <span id="topbar-title">Query Builder</span>
-                <button type="button" id="btn-copy-query-url" class="topbar-copy-btn" aria-label="کپی لینک کوئری" title="کپی لینک کوئری" style="display:none;">
+                <button type="button" id="btn-copy-query-url" class="topbar-copy-btn" aria-label="Copy query link" title="Copy query link" style="display:none;">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <rect x="9" y="9" width="11" height="11" rx="2" ry="2"></rect>
                         <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
@@ -97,21 +97,21 @@
             <div class="topbar-actions">
                 <button id="btn-reset" class="btn btn-ghost">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                     جدید
+                    New
                 </button>
                 <button id="btn-run" class="btn btn-primary" disabled>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                    اجرای کوئری
+                    Run Query
                 </button>
                 <button id="btn-save" class="btn btn-ghost" disabled>
                     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path fill-rule="evenodd" clip-rule="evenodd" d="M13.353 1.146L14.853 2.646L15 3V14.5L14.5 15H1.5L1 14.5V1.5L1.5 1H13L13.353 1.146ZM2 2V14H14V3.208L12.793 2H11V6H4V2H2ZM8 2V5H10V2H8Z" fill="#C5C5C5"/>
                     </svg>
-                    ذخیره کوئری
+                    Save Query
                 </button>
                 <button id="btn-export" class="btn btn-secondary" disabled>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    خروجی Excel
+                    Export Excel
                 </button>
             </div>
         </header>
@@ -123,12 +123,12 @@
             <section class="zone" id="zone-from">
                 <div class="zone-label">
                     <span class="zone-badge badge-from">FROM</span>
-                    <span class="zone-hint">جدول یا ویوی اصلی را اینجا رها کنید</span>
+                    <span class="zone-hint">Drop the main table or view here</span>
                 </div>
                 <div id="drop-from" class="drop-area drop-single" data-zone="from">
                     <div class="drop-placeholder">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
-                        <span>منبع داده اصلی</span>
+                        <span>Main data source</span>
                     </div>
                 </div>
             </section>
@@ -137,12 +137,12 @@
             <section class="zone" id="zone-select">
                 <div class="zone-label">
                     <span class="zone-badge badge-select">SELECT</span>
-                    <span class="zone-hint">ستون‌های موردنظر را رها کنید (خالی = همه ستون‌ها)</span>
+                    <span class="zone-hint">Drop the desired columns here (empty = all columns)</span>
                 </div>
                 <div id="drop-select" class="drop-area drop-multi" data-zone="select">
                     <div class="drop-placeholder">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                        <span>ستون‌های انتخابی</span>
+                        <span>Selected columns</span>
                     </div>
                 </div>
             </section>
@@ -151,10 +151,10 @@
             <section class="zone" id="zone-join">
                 <div class="zone-label">
                     <span class="zone-badge badge-join">JOIN</span>
-                    <span class="zone-hint">حداکثر ۳ جدول برای join</span>
+                    <span class="zone-hint">Maximum of 3 tables for join</span>
                     <button id="btn-add-join" class="btn-add-zone" disabled>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        افزودن Join
+                        Add Join
                     </button>
                 </div>
                 <div id="join-list"></div>
@@ -164,10 +164,10 @@
             <section class="zone" id="zone-where">
                 <div class="zone-label">
                     <span class="zone-badge badge-where">WHERE</span>
-                    <span class="zone-hint">شرط‌های فیلتر</span>
+                    <span class="zone-hint">Filter conditions</span>
                     <button id="btn-add-condition" class="btn-add-zone" disabled>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        افزودن شرط
+                        Add Condition
                     </button>
                 </div>
                 <div id="condition-list"></div>
@@ -177,20 +177,20 @@
             <section class="zone" id="zone-orderby">
                 <div class="zone-label">
                     <span class="zone-badge badge-order">ORDER BY</span>
-                    <span class="zone-hint">ستونی برای مرتب‌سازی رها کنید</span>
+                    <span class="zone-hint">Drop a column to sort by</span>
                 </div>
                 <div id="drop-orderby" class="drop-area drop-single" data-zone="orderby">
                     <div class="drop-placeholder">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
-                        <span>مرتب‌سازی</span>
+                        <span>Sorting</span>
                     </div>
                 </div>
                 <div id="orderby-controls">
                     <label class="radio-group">
-                        <input type="radio" name="order_dir" value="ASC" checked> صعودی
+                        <input type="radio" name="order_dir" value="ASC" checked> Ascending
                     </label>
                     <label class="radio-group">
-                        <input type="radio" name="order_dir" value="DESC"> نزولی
+                        <input type="radio" name="order_dir" value="DESC"> Descending
                     </label>
                 </div>
             </section>
@@ -201,7 +201,7 @@
         <details id="dsl-preview-wrap">
             <summary>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                نمایش JSON DSL
+                Show JSON DSL
             </summary>
             <pre id="dsl-preview"></pre>
         </details>
@@ -210,7 +210,7 @@
         <section id="results-section">
             <div id="results-header">
                 <span id="results-count"></span>
-                <button id="btn-close-results" class="btn btn-ghost btn-sm">بستن</button>
+                <button id="btn-close-results" class="btn btn-ghost btn-sm">Close</button>
             </div>
             <div id="results-table-wrap">
                 <table id="results-table">
@@ -234,7 +234,7 @@
             <circle cx="12" cy="12" r="9" opacity="0.25"></circle>
             <path d="M21 12a9 9 0 0 0-9-9"></path>
         </svg>
-        <span id="request-loading-text">در حال انجام عملیات</span>
+        <span id="request-loading-text">Processing</span>
     </div>
 </div>
 
@@ -243,62 +243,62 @@
         <div class="report-modal-header">
             <div class="report-modal-title" id="report-modal-title">
                 <span id="report-modal-status-icon" class="report-status-icon"></span>
-                <span>وضعیت گزارش</span>
+                <span>Report Status</span>
             </div>
-            <button type="button" id="report-modal-close" class="btn btn-ghost btn-sm" aria-label="بستن">
+            <button type="button" id="report-modal-close" class="btn btn-ghost btn-sm" aria-label="Close">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                بستن
+                Close
             </button>
         </div>
         <div class="report-modal-body">
             <div id="report-modal-statusline" class="report-modal-statusline"></div>
             <div class="report-detail-grid">
                 <div class="report-detail-item">
-                    <div class="report-detail-label">شناسه</div>
+                    <div class="report-detail-label">ID</div>
                     <div class="report-detail-value" id="report-modal-id">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">شناسه کوئری</div>
+                    <div class="report-detail-label">Query ID</div>
                     <div class="report-detail-value" id="report-modal-query-id">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">نام کاربری</div>
+                    <div class="report-detail-label">User Name</div>
                     <div class="report-detail-value" id="report-modal-user-name">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">نام فایل</div>
+                    <div class="report-detail-label">File Name</div>
                     <div class="report-detail-value" id="report-modal-filename">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">وضعیت</div>
+                    <div class="report-detail-label">Status</div>
                     <div class="report-detail-value" id="report-modal-status">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">تعداد کل رکوردها</div>
+                    <div class="report-detail-label">Total Records</div>
                     <div class="report-detail-value" id="report-modal-total">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">رکوردهای پردازش شده</div>
+                    <div class="report-detail-label">Processed Records</div>
                     <div class="report-detail-value" id="report-modal-processed">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">سایز فایل</div>
+                    <div class="report-detail-label">File Size</div>
                     <div class="report-detail-value" id="report-modal-size">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">زمان شروع</div>
+                    <div class="report-detail-label">Start Time</div>
                     <div class="report-detail-value" id="report-modal-started">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">زمان پایان</div>
+                    <div class="report-detail-label">End Time</div>
                     <div class="report-detail-value" id="report-modal-completed">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">مدت زمان اجرا</div>
+                    <div class="report-detail-label">Execution Duration</div>
                     <div class="report-detail-value" id="report-modal-time-calculation">—</div>
                 </div>
                 <div class="report-detail-item">
-                    <div class="report-detail-label">پیام</div>
+                    <div class="report-detail-label">Message</div>
                     <div class="report-detail-value" id="report-modal-message">—</div>
                 </div>
             </div>
@@ -310,7 +310,7 @@
                     <polyline points="7 10 12 15 17 10"/>
                     <line x1="12" y1="15" x2="12" y2="3"/>
                 </svg>
-                دانلود
+                Download
             </button>
         </div>
     </div>
@@ -339,7 +339,7 @@
         <span class="tag-source"></span>
         <span class="tag-sep">.</span>
         <span class="tag-col"></span>
-        <button class="tag-remove" aria-label="حذف">×</button>
+        <button class="tag-remove" aria-label="Remove">×</button>
     </div>
 </template>
 
@@ -352,13 +352,13 @@
                 <option value="RIGHT JOIN">RIGHT JOIN</option>
             </select>
             <div class="drop-area drop-single drop-sm" data-zone="join-source">
-                <span class="drop-ph-sm">جدول / ویو</span>
+                <span class="drop-ph-sm">Table / View</span>
             </div>
             <span class="join-on-label">ON</span>
             <select class="select-join-left-col join-col-sel"></select>
             <span class="join-eq">=</span>
             <select class="select-join-right-col join-col-sel"></select>
-            <button class="btn-remove-row" aria-label="حذف">
+            <button class="btn-remove-row" aria-label="Remove">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>
@@ -373,11 +373,11 @@
                 <option value="OR">OR</option>
             </select>
             <div class="drop-area drop-single drop-sm" data-zone="cond-source">
-                <span class="drop-ph-sm">ستون</span>
+                <span class="drop-ph-sm">Column</span>
             </div>
             <select class="select-operator condition-op"></select>
             <div class="condition-value-wrap"></div>
-            <button class="btn-remove-row" aria-label="حذف">
+            <button class="btn-remove-row" aria-label="Remove">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>

@@ -1,19 +1,19 @@
 /**
  * Query Builder — Frontend JS
  * =========================================================
- * معماری: ماژول‌محور با State مرکزی
- * هیچ وابستگی خارجی ندارد (Vanilla JS خالص)
+ * Architecture: Module-based with Central State
+ * No external dependencies (Pure Vanilla JS)
  */
 
 (() => {
     'use strict';
 
     // =========================================================
-    // State مرکزی
+    // Central State
     // =========================================================
     const State = {
-        sources:    [],       // سورس‌های دریافتی از سرور
-        operators:  {},       // عملگرها به تفکیک نوع
+        sources:    [],       // Sources received from the server
+        operators:  {},       // Operators grouped by type
         joinTypes:  [],
         maxJoins:   3,
         savedQueries: [],
@@ -114,7 +114,7 @@
     };
 
     // =========================================================
-    // Drag state (داده در حال حرکت)
+    // Drag state (data being dragged)
     // =========================================================
     let dragData = null; // { type: 'source'|'column', source, column?, label?, colType? }
 
@@ -123,31 +123,31 @@
     // =========================================================
     async function init() {
         try {
-            const res  = await apiFetch('GET', '/api/query-builder/sources', null, 'در حال دریافت منابع');
+            const res  = await apiFetch('GET', '/api/query-builder/sources', null, 'Loading sources');
             State.sources   = res.sources;
             State.operators = res.metadata.operators;
             State.joinTypes = res.metadata.join_types;
             State.maxJoins  = res.metadata.max_joins;
             renderSidebar();
         } catch (e) {
-            showToast('خطا در دریافت منابع داده', 'error');
+            showToast('Error loading data sources', 'error');
         }
 
         try {
             await loadSavedQueries();
         } catch (e) {
-            showToast('خطا در دریافت کوئری‌های ذخیره‌شده', 'error');
+                    showToast('Error loading saved queries', 'error');
         }
 
         const initialQueryId = new URL(window.location.href).searchParams.get('query');
         if (initialQueryId) {
             await loadSavedQuery(initialQueryId).catch(() => {
-                showToast('کوئری درخواست‌شده بارگذاری نشد', 'error');
+                showToast('Requested query could not be loaded', 'error');
             });
         }
 
         await loadReports().catch(() => {
-            showToast('خطا در دریافت گزارش‌ها', 'error');
+                    showToast('Error loading reports', 'error');
         });
 
         bindGlobalEvents();
@@ -186,7 +186,7 @@
 
             DOM.sourceList.appendChild(card);
 
-            // drag events روی source card
+            // drag events on source card
             el.addEventListener('dragstart', e => {
                 dragData = { type: 'source', source: src.name, label: src.label };
                 e.dataTransfer.effectAllowed = 'copy';
@@ -209,7 +209,7 @@
                 });
             });
 
-            // drag events روی column chips
+            // drag events on column chips
             el.querySelectorAll('.column-chip').forEach(chip => {
                 chip.addEventListener('dragstart', e => {
                     e.stopPropagation();
@@ -227,7 +227,7 @@
     }
 
     async function loadSavedQueries() {
-        const res = await apiFetch('GET', '/api/query-builder/saved', null, 'در حال دریافت کوئری‌ها');
+        const res = await apiFetch('GET', '/api/query-builder/saved', null, 'Loading queries');
         State.savedQueries = res.data || [];
         renderSavedQueries();
     }
@@ -238,7 +238,7 @@
             ? `/api/query-builder/saved/search?query=${encodeURIComponent(searchTerm)}`
             : '/api/query-builder/saved';
 
-        const res = await apiFetch('GET', url, null, 'در حال جستجو در کوئری‌ها');
+        const res = await apiFetch('GET', url, null, 'Searching queries');
         State.savedQueries = res.data || [];
         renderSavedQueries();
     }
@@ -249,7 +249,7 @@
         DOM.savedQueryList.innerHTML = '';
 
         if (!State.savedQueries.length) {
-            DOM.savedQueryList.innerHTML = '<div class="saved-query-empty">هنوز کوئری ذخیره نشده است</div>';
+            DOM.savedQueryList.innerHTML = '<div class="saved-query-empty">No queries saved yet</div>';
             updateQueryLabel();
             updateButtons();
             return;
@@ -265,7 +265,7 @@
 
             const title = document.createElement('div');
             title.className = 'saved-query-title';
-            title.textContent = query.title || 'کوئری ذخیره‌شده';
+            title.textContent = query.title || 'Saved Query';
 
             const meta = document.createElement('div');
             meta.className = 'saved-query-meta';
@@ -306,7 +306,7 @@
     function bindFromZone() {
         bindDropArea(DOM.dropFrom, (data) => {
             if (data.type !== 'source') {
-                showToast('اینجا باید یک جدول یا ویو رها کنید', 'error');
+                showToast('You must drop a table or view here', 'error');
                 return;
             }
 
@@ -334,7 +334,7 @@
             DOM.dropFrom.innerHTML = `
                 <div class="drop-placeholder">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
-                    <span>منبع داده اصلی</span>
+                    <span>Main data source</span>
                 </div>`;
             return;
         }
@@ -354,7 +354,7 @@
             updateButtons();
             updateDslPreview();
         });
-        // برای FROM فقط source label نشان می‌دهیم
+        // For FROM, we only show the source label
         tag.querySelector('.tag-source').textContent = State.from.label;
         tag.querySelector('.tag-sep').style.display  = 'none';
         tag.querySelector('.tag-col').textContent    = '';
@@ -383,16 +383,16 @@
 
     function bindSelectZone() {
         bindDropArea(DOM.dropSelect, (data) => {
-            if (!State.from) { showToast('ابتدا جدول اصلی (FROM) را تعیین کنید', 'error'); return; }
-            if (data.type !== 'column') { showToast('اینجا باید ستون رها کنید', 'error'); return; }
+            if (!State.from) { showToast('Please set the main table (FROM) first', 'error'); return; }
+            if (data.type !== 'column') { showToast('You must drop a column here', 'error'); return; }
             if (!isColumnAllowedForSelect(data.source)) {
-                showToast('این ستون از جدولی که در FROM یا JOIN‌ها وجود ندارد قابل رها شدن در بخش Select نیست.', 'error');
+                showToast('This column is from a table not in FROM or JOINs and cannot be dropped in the Select section.', 'error');
                 return;
             }
 
-            // جلوگیری از تکرار
+            // Prevent duplicates
             const exists = State.select.some(s => s.source === data.source && s.column === data.column);
-            if (exists) { showToast('این ستون قبلاً اضافه شده', 'error'); return; }
+            if (exists) { showToast('This column has already been added', 'error'); return; }
 
             State.select.push({ source: data.source, column: data.column, label: data.label });
             renderSelectTags();
@@ -408,7 +408,7 @@
             DOM.dropSelect.innerHTML = `
                 <div class="drop-placeholder">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/></svg>
-                    <span>ستون‌های انتخابی</span>
+                    <span>Selected columns</span>
                 </div>`;
             return;
         }
@@ -431,7 +431,7 @@
         DOM.btnAddJoin.addEventListener('click', () => {
             if (!State.from) return;
             if (State.joins.length >= State.maxJoins) {
-                showToast(`حداکثر ${State.maxJoins} join مجاز است`, 'error');
+                showToast(`Maximum ${State.maxJoins} joins allowed`, 'error');
                 return;
             }
 
@@ -462,7 +462,7 @@
                 updateDslPreview();
             });
 
-            // Drop area برای جدول join
+            // Drop area for join table
             const dropArea = row.querySelector('.drop-area');
             if (join.source) {
                 const src = State.sources.find(s => s.name === join.source);
@@ -482,13 +482,13 @@
             }
 
             bindDropArea(dropArea, (data) => {
-                if (data.type !== 'source') { showToast('باید جدول/ویو اینجا قرار دهید', 'error'); return; }
+                if (data.type !== 'source') { showToast('You must place a table/view here', 'error'); return; }
                 State.joins[i].source = data.source;
                 renderJoins();
                 updateDslPreview();
             });
 
-            // Column selects برای ON
+            // Column selects for ON
             const leftSel  = row.querySelector('.select-join-left-col');
             const rightSel = row.querySelector('.select-join-right-col');
 
@@ -538,7 +538,7 @@
     }
 
     function populateColSelect(sel, cols, selSource, selCol) {
-        sel.innerHTML = '<option value="">— انتخاب ستون —</option>';
+        sel.innerHTML = '<option value="">— Select column —</option>';
         cols.forEach(c => {
             const opt = document.createElement('option');
             opt.value = `${c.source}::${c.column}`;
@@ -574,7 +574,7 @@
             const rowEl = row.querySelector('.condition-row');
             rowEl.dataset.index = i;
 
-            // Logic (AND/OR) — فقط از شرط دوم به بعد
+            // Logic (AND/OR) — only from the second condition onwards
             const logicSel = row.querySelector('.select-logic');
             if (i > 0) {
                 logicSel.classList.remove('is-hidden');
@@ -587,7 +587,7 @@
                 logicSel.classList.add('is-hidden');
             }
 
-            // Drop area برای ستون
+            // Drop area for column
             const dropArea = row.querySelector('.drop-area');
             if (cond.source && cond.column) {
                 dropArea.innerHTML = '';
@@ -605,10 +605,10 @@
             }
 
             bindDropArea(dropArea, (data) => {
-                if (data.type !== 'column') { showToast('باید ستون رها کنید', 'error'); return; }
-                if (!State.from) { showToast('ابتدا جدول اصلی (FROM) را تعیین کنید', 'error'); return; }
+                if (data.type !== 'column') { showToast('You must drop a column', 'error'); return; }
+                if (!State.from) { showToast('Please set the main table (FROM) first', 'error'); return; }
                 if (!isColumnAllowedForCondition(data.source)) {
-                    showToast('این ستون از جدولی که در FROM یا JOIN‌ها وجود ندارد قابل استفاده در شرط WHERE نیست.', 'error');
+                    showToast('This column is from a table not in FROM or JOINs and cannot be used in the WHERE condition.', 'error');
                     return;
                 }
 
@@ -625,7 +625,7 @@
             // Operator select
             const opSel = row.querySelector('.select-operator');
             if (cond.colType && State.operators[cond.colType]) {
-                opSel.innerHTML = '<option value="">— عملگر —</option>';
+                opSel.innerHTML = '<option value="">— Operator —</option>';
                 State.operators[cond.colType].forEach(op => {
                     const opt = document.createElement('option');
                     opt.value = op.value;
@@ -683,7 +683,7 @@
                 updateDslPreview();
             });
             const sep = document.createElement('span');
-            sep.textContent = 'تا';
+            sep.textContent = 'to';
             div.append(from, sep, to);
             wrap.appendChild(div);
 
@@ -692,7 +692,7 @@
                 State.conditions[i].value = v.split(',').map(s => s.trim()).filter(Boolean);
                 updateDslPreview();
             });
-            inp.placeholder = 'مقادیر را با کاما جدا کنید';
+            inp.placeholder = 'Separate values with commas';
             inp.style.minWidth = '200px';
             wrap.appendChild(inp);
 
@@ -739,10 +739,10 @@
     // =========================================================
     function bindOrderbyZone() {
         bindDropArea(DOM.dropOrderby, (data) => {
-            if (!State.from) { showToast('ابتدا جدول اصلی (FROM) را تعیین کنید', 'error'); return; }
-            if (data.type !== 'column') { showToast('باید ستون رها کنید', 'error'); return; }
+            if (!State.from) { showToast('Please set the main table (FROM) first', 'error'); return; }
+            if (data.type !== 'column') { showToast('You must drop a column', 'error'); return; }
             if (!isColumnAllowedForCondition(data.source)) {
-                showToast('این ستون از جدولی که در FROM یا JOIN‌ها وجود ندارد قابل استفاده در ORDER BY نیست.', 'error');
+                showToast('This column is from a table not in FROM or JOINs and cannot be used in ORDER BY.', 'error');
                 return;
             }
 
@@ -773,7 +773,7 @@
             DOM.dropOrderby.innerHTML = `
                 <div class="drop-placeholder">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
-                    <span>مرتب‌سازی</span>
+                    <span>Sort</span>
                 </div>`;
             DOM.orderbyControls.style.display = 'none';
             return;
@@ -908,7 +908,7 @@
     async function loadSavedQuery(queryId) {
         const savedQuery = State.savedQueries.find(query => String(query.id) === String(queryId));
         if (!savedQuery || !savedQuery.query) {
-            showToast('کوئری ذخیره‌شده پیدا نشد', 'error');
+            showToast('Saved query not found', 'error');
             return;
         }
 
@@ -919,7 +919,7 @@
         updateQueryLabel();
         updateButtons();
         DOM.resultsSection.style.display = 'none';
-        showToast('کوئری بارگذاری شد', 'success');
+        showToast('Query loaded', 'success');
         bindFromZone();
         // bindGlobalEvents();
     }
@@ -941,7 +941,7 @@
             if (!dsl) return;
 
             if (!State.activeSavedQueryId) {
-                showToast('برای ثبت گزارش، ابتدا کوئری را ذخیره یا بارگذاری کنید', 'error');
+                showToast('To generate a report, please save or load a query first', 'error');
                 return;
             }
 
@@ -951,12 +951,12 @@
                     'POST',
                     '/api/query-builder/reports/generate',
                     { query: dsl, query_id: State.activeSavedQueryId },
-                    'در حال ثبت گزارش'
+                    'Generating report'
                 );
                 const report = normalizeReportRecord(res.data || res.report || res);
 
                 if (!report || report.id === null || report.id === undefined) {
-                    throw new Error('پاسخ گزارش معتبر نیست');
+                    throw new Error('Invalid report response');
                 }
 
                 State.activeReportId = report.id;
@@ -964,9 +964,9 @@
                 subscribeToReport(report.id);
                 upsertReport(report);
                 renderReports();
-                showToast(res.message || 'گزارش در صف پردازش قرار گرفت', 'success');
+                showToast(res.message || 'Report queued for processing', 'success');
             } catch (e) {
-                showToast(e.message || 'خطا در خروجی Excel', 'error');
+                showToast(e.message || 'Error exporting to Excel', 'error');
             } finally {
                 setButtonLoading(DOM.btnExport, false);
             }
@@ -985,12 +985,12 @@
 
             if (!trimmedTitle) {
                 const defaultTitle = suggestQueryTitle(dsl);
-                const title = window.prompt('عنوان کوئری را وارد کنید', defaultTitle);
+                const title = window.prompt('Enter query title', defaultTitle);
                 if (title === null) return;
 
                 trimmedTitle = title.trim();
                 if (!trimmedTitle) {
-                    showToast('عنوان کوئری الزامی است', 'error');
+                    showToast('Query title is required', 'error');
                     return;
                 }
             }
@@ -1001,7 +1001,7 @@
                     query: dsl,
                     title: trimmedTitle,
                     query_id: State.activeSavedQueryId || null,
-                }, 'در حال ذخیره کوئری');
+                }, 'Saving query');
                 const savedQuery = res.data;
 
                 if (savedQuery) {
@@ -1012,9 +1012,9 @@
                     updateButtons();
                 }
 
-                showToast(res.message || 'کوئری ذخیره شد', 'success');
+                showToast(res.message || 'Query saved', 'success');
             } catch (e) {
-                showToast(e.message || 'خطا در ذخیره کوئری', 'error');
+                showToast(e.message || 'Error saving query', 'error');
             } finally {
                 setButtonLoading(DOM.btnSave, false);
             }
@@ -1053,7 +1053,7 @@
                     DOM.savedQuerySearchInput.value = '';
                 }
                 loadSavedQueries().catch(() => {
-                    showToast('خطا در دریافت کوئری‌های ذخیره‌شده', 'error');
+            showToast('Error loading saved queries', 'error');
                 });
             });
         }
@@ -1061,7 +1061,7 @@
         if (DOM.btnSearchSavedQueries) {
             DOM.btnSearchSavedQueries.addEventListener('click', () => {
                 searchSavedQueries(DOM.savedQuerySearchInput?.value || '').catch(() => {
-                    showToast('خطا در جستجو در کوئری‌های ذخیره‌شده', 'error');
+                    showToast('Error searching saved queries', 'error');
                 });
             });
         }
@@ -1071,7 +1071,7 @@
                 if (event.key === 'Enter') {
                     event.preventDefault();
                     searchSavedQueries(DOM.savedQuerySearchInput.value).catch(() => {
-                        showToast('خطا در جستجو در کوئری‌های ذخیره‌شده', 'error');
+                        showToast('Error searching saved queries', 'error');
                     });
                 }
             });
@@ -1087,7 +1087,7 @@
 
         btn.disabled = on;
         btn.innerHTML = on
-            ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="request-loading-spinner"><circle cx="12" cy="12" r="9" opacity="0.25"></circle><path d="M21 12a9 9 0 0 0-9-9"></path></svg> در حال انجام'
+            ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="request-loading-spinner"><circle cx="12" cy="12" r="9" opacity="0.25"></circle><path d="M21 12a9 9 0 0 0-9-9"></path></svg> Processing'
             : btn.dataset.originalHtml;
     }
 
@@ -1098,7 +1098,7 @@
                 query: dsl,
                 page: State.results.page,
                 per_page: State.results.perPage,
-            }, 'در حال اجرای کوئری');
+            }, 'Running query');
 
             State.results.rows = res.data || [];
             State.results.total = res.total || 0;
@@ -1109,7 +1109,7 @@
             renderResults(State.results.rows, State.results.total);
             renderResultsPagination();
         } catch (e) {
-            showToast(e.message || 'خطا در اجرای کوئری', 'error');
+            showToast(e.message || 'Error running query', 'error');
         } finally {
             setButtonLoading(DOM.btnRun, false);
         }
@@ -1120,12 +1120,12 @@
     // =========================================================
     function renderResults(rows, count) {
         DOM.resultsSection.style.display = 'flex';
-        DOM.resultsCount.textContent     = `${count} ردیف`;
+        DOM.resultsCount.textContent     = `${count} rows`;
         DOM.resultsThead.innerHTML       = '';
         DOM.resultsTbody.innerHTML       = '';
 
         if (!rows.length) {
-            DOM.resultsTbody.innerHTML = '<tr><td style="color:var(--text-muted);padding:16px">نتیجه‌ای یافت نشد</td></tr>';
+            DOM.resultsTbody.innerHTML = '<tr><td style="color:var(--text-muted);padding:16px">No results found</td></tr>';
             renderResultsPagination();
             return;
         }
@@ -1184,14 +1184,14 @@
             return btn;
         };
 
-        nav.appendChild(createButton('« قبلی', Math.max(1, State.results.page - 1), State.results.page <= 1));
+        nav.appendChild(createButton('« Previous', Math.max(1, State.results.page - 1), State.results.page <= 1));
 
         const pageInfo = document.createElement('span');
         pageInfo.className = 'results-page-info';
         pageInfo.textContent = `${State.results.page} / ${State.results.lastPage}`;
         nav.appendChild(pageInfo);
 
-        nav.appendChild(createButton('بعدی »', Math.min(State.results.lastPage, State.results.page + 1), State.results.page >= State.results.lastPage));
+        nav.appendChild(createButton('Next »', Math.min(State.results.lastPage, State.results.page + 1), State.results.page >= State.results.lastPage));
 
         DOM.resultsPagination.appendChild(nav);
     }
@@ -1227,7 +1227,7 @@
 
         if (navigator.clipboard?.writeText) {
             navigator.clipboard.writeText(copyText)
-                .then(() => showToast('لینک کوئری در کلیپ‌بورد کپی شد', 'success'))
+                .then(() => showToast('Query link copied to clipboard', 'success'))
                 .catch(() => fallbackCopyQueryUrl(copyText));
             return;
         }
@@ -1246,9 +1246,9 @@
 
         try {
             document.execCommand('copy');
-            showToast('لینک کوئری در کلیپ‌بورد کپی شد', 'success');
+            showToast('Query link copied to clipboard', 'success');
         } catch (e) {
-            showToast('کپی لینک انجام نشد', 'error');
+            showToast('Failed to copy link', 'error');
         } finally {
             tmp.remove();
         }
@@ -1283,7 +1283,7 @@
     // Reports
     // =========================================================
     async function loadReports() {
-        const res = await apiFetch('GET', '/api/query-builder/reports', null, 'در حال دریافت گزارش‌ها');
+        const res = await apiFetch('GET', '/api/query-builder/reports', null, 'Loading reports');
         const reports = extractReportList(res);
         State.reports = reports.map(normalizeReportRecord).filter(report => report && report.id !== null && report.id !== undefined);
         renderReports();
@@ -1338,7 +1338,7 @@
         DOM.reportsTbody.innerHTML = '';
 
         if (!State.reports.length) {
-            DOM.reportsTbody.innerHTML = '<tr><td colspan="7" style="padding:16px;color:var(--text-muted, #9ca3af)">هنوز گزارشی ثبت نشده است</td></tr>';
+            DOM.reportsTbody.innerHTML = '<tr><td colspan="7" style="padding:16px;color:var(--text-muted, #9ca3af)">No reports generated yet</td></tr>';
             return;
         }
 
@@ -1524,20 +1524,20 @@
 
     function reportStatusLabel(status) {
         const map = {
-            pending: 'در انتظار',
-            processing: 'در حال پردازش',
-            completed: 'تکمیل شد',
-            cancelled: 'لغو شد',
+            pending: 'Pending',
+            processing: 'Processing',
+            completed: 'Completed',
+            cancelled: 'Cancelled',
         };
         return map[status] || status || '—';
     }
 
     function reportStatusMessage(status) {
         const map = {
-            pending: 'گزارش ثبت شده و در صف انتظار است.',
-            processing: 'گزارش در حال تولید است.',
-            completed: 'فایل نهایی آماده شده است.',
-            cancelled: 'روند تولید گزارش متوقف شد.',
+            pending: 'Report has been queued and is waiting to be processed.',
+            processing: 'Report is being generated.',
+            completed: 'Final file is ready.',
+            cancelled: 'Report generation has been stopped.',
         };
         return map[status] || '—';
     }
@@ -1561,7 +1561,7 @@
         if (!value) return '—';
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) return String(value);
-        return new Intl.DateTimeFormat('fa-IR', {
+        return new Intl.DateTimeFormat('en-US', {
             dateStyle: 'medium',
             timeStyle: 'medium',
         }).format(date);
@@ -1591,10 +1591,10 @@
     function formatDurationSeconds(totalSeconds) {
         const duration = Math.max(0, Number(totalSeconds) || 0);
         const units = [
-            { key: 'day', seconds: 86400, label: 'روز' },
-            { key: 'hour', seconds: 3600, label: 'ساعت' },
-            { key: 'minute', seconds: 60, label: 'دقیقه' },
-            { key: 'second', seconds: 1, label: 'ثانیه' },
+            { key: 'day', seconds: 86400, label: 'day' },
+            { key: 'hour', seconds: 3600, label: 'hour' },
+            { key: 'minute', seconds: 60, label: 'minute' },
+            { key: 'second', seconds: 1, label: 'second' },
         ];
 
         let remaining = duration;
@@ -1603,16 +1603,16 @@
         units.forEach(unit => {
             const value = unit.seconds > 1 ? Math.floor(remaining / unit.seconds) : remaining;
             if (value > 0 || (unit.key === 'second' && parts.length === 0)) {
-                parts.push(`${toPersianNumber(value)} ${unit.label}`);
+                parts.push(`${toEnglishNumber(value)} ${unit.label}`);
             }
             remaining %= unit.seconds;
         });
 
-        return parts.join(' و ');
+        return parts.join(' ');
     }
 
-    function toPersianNumber(value) {
-        return new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(Number(value) || 0);
+    function toEnglishNumber(value) {
+        return new Intl.NumberFormat('en-US', { useGrouping: false }).format(Number(value) || 0);
     }
 
     function escapeHtml(value) {
@@ -1658,12 +1658,12 @@
     }
 
     function formatSavedQueryDate(value) {
-        if (!value) return 'بدون تاریخ';
+        if (!value) return 'No date';
 
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) return value;
 
-        return new Intl.DateTimeFormat('fa-IR', {
+        return new Intl.DateTimeFormat('en-US', {
             dateStyle: 'medium',
             timeStyle: 'short',
         }).format(date);
@@ -1688,7 +1688,7 @@
         el._timer = setTimeout(() => el.classList.remove('show'), 3500);
     }
 
-    async function apiFetch(method, url, body = null, loadingLabel = 'در حال انجام عملیات') {
+    async function apiFetch(method, url, body = null, loadingLabel = 'Processing') {
         const opts = {
             method,
             credentials: 'include',
@@ -1716,7 +1716,7 @@
     }
 
     async function downloadFile(url, body) {
-        beginRequestLoading('در حال دانلود فایل');
+        beginRequestLoading('Downloading file');
         try {
             const res = await fetch(url, {
                 method: 'POST',
@@ -1748,7 +1748,7 @@
     }
 
     async function downloadReport(reportId, filename) {
-        beginRequestLoading('در حال دانلود فایل');
+        beginRequestLoading('Downloading file');
         try {
             const res = await fetch(`/api/query-builder/reports/${encodeURIComponent(reportId)}/download`, {
                 method: 'GET',
@@ -1785,7 +1785,7 @@
         }
     }
 
-    function beginRequestLoading(message = 'در حال انجام عملیات') {
+    function beginRequestLoading(message = 'Processing') {
         State.requestLoadingCount += 1;
         if (DOM.requestLoadingText) {
             DOM.requestLoadingText.textContent = message;
@@ -1833,7 +1833,7 @@
                 try {
                     await downloadReport(reportId, DOM.reportModalDownload.dataset.filename || `report_${reportId}.xlsx`);
                 } catch (e) {
-                    showToast(e.message || 'خطا در دانلود فایل', 'error');
+                    showToast(e.message || 'Error downloading file', 'error');
                 }
             });
         }
@@ -1846,7 +1846,7 @@
             });
         }
 
-        // پیش‌گیری از drop روی document
+        // Prevent drop on document
         document.addEventListener('dragover', e => e.preventDefault());
         document.addEventListener('drop',     e => e.preventDefault());
     }
@@ -1869,7 +1869,7 @@
 
             if (tabName === 'reports') {
                 loadReports().catch(() => {
-                    showToast('خطا در دریافت گزارش‌ها', 'error');
+            showToast('Error loading reports', 'error');
                 });
             }
         };

@@ -325,7 +325,7 @@ class QueryBuilderService
         $groupBy = $dsl['group_by'] ?? [];
 
         if (!empty($groupBy)) {
-            [$innerSql, $innerBindings] = $this->buildSql(array_merge($dsl, ['group_by' => []]), null, null);
+            [$innerSql, $innerBindings] = $this->buildSql($dsl, null, null);
             $bindings = $innerBindings;
             $sql = "SELECT COUNT(*) as total FROM ({$innerSql}) AS __groupby_count";
         } else {
@@ -367,6 +367,9 @@ class QueryBuilderService
         // GROUP BY
         $groupSql = $this->buildGroupBy($dsl['group_by'] ?? []);
 
+        // HAVING
+        $havingSql = $this->buildHaving($dsl['having'] ?? []);
+
         // Assemble
         $sql = "SELECT {$selectParts} FROM {$from}";
 
@@ -380,6 +383,12 @@ class QueryBuilderService
 
         if ($groupSql) {
             $sql .= " GROUP BY {$groupSql}";
+        }
+
+        if ($havingSql) {
+            $sql .= " HAVING {$havingSql}";
+            $havingBindings = array_map(fn ($cond) => $cond['value'] ?? '', $dsl['having'] ?? []);
+            $bindings = array_merge($bindings, $havingBindings);
         }
 
         if ($orderSql) {
@@ -454,6 +463,24 @@ class QueryBuilderService
         if (!empty($dsl['group_by'])) {
             foreach ($dsl['group_by'] as $item) {
                 $this->assertAllowedColumn($item['source'], $item['column']);
+            }
+        }
+
+        // بررسی having
+        if (!empty($dsl['having'])) {
+            $allowedHavingOps = ['=', '!=', '>', '<', '>=', '<=', 'LIKE', 'NOT LIKE'];
+            foreach ($dsl['having'] as $cond) {
+                $agg = strtoupper($cond['aggregate'] ?? '');
+                if (!in_array($agg, self::ALLOWED_AGGREGATES, true)) {
+                    throw new \InvalidArgumentException("Aggregate function '{$agg}' is not allowed in HAVING.");
+                }
+                if (($cond['column'] ?? '') !== '*') {
+                    $this->assertAllowedColumn($cond['source'], $cond['column']);
+                }
+                $op = strtoupper($cond['operator'] ?? '');
+                if (!in_array($op, array_map('strtoupper', $allowedHavingOps))) {
+                    throw new \InvalidArgumentException("Operator '{$op}' is not allowed in HAVING.");
+                }
             }
         }
     }
@@ -677,6 +704,36 @@ class QueryBuilderService
         }
 
         return implode(', ', $parts);
+    }
+
+    private function buildHaving(array $having): string
+    {
+        if (empty($having)) {
+            return '';
+        }
+
+        $parts = [];
+        foreach ($having as $index => $cond) {
+            $aggregate = strtoupper($cond['aggregate'] ?? '');
+            $column    = $cond['column'] ?? '';
+            $operator  = strtoupper($cond['operator'] ?? '=');
+            $value     = $cond['value'] ?? '';
+
+            if ($column === '*') {
+                $expr = "{$aggregate}(*)";
+            } elseif ($aggregate === 'COUNT DISTINCT') {
+                $col = $this->quoteIdentifier($cond['source']) . '.' . $this->quoteIdentifier($column);
+                $expr = "COUNT(DISTINCT {$col})";
+            } else {
+                $col = $this->quoteIdentifier($cond['source']) . '.' . $this->quoteIdentifier($column);
+                $expr = "{$aggregate}({$col})";
+            }
+
+            $logic = ($index === 0) ? '' : ' AND ';
+            $parts[] = "{$logic}{$expr} {$operator} ?";
+        }
+
+        return implode('', $parts);
     }
 
     // -------------------------------------------------------------------------

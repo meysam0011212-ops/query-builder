@@ -193,7 +193,7 @@
             <section class="zone zone-groupby" id="zone-groupby">
                 <div class="zone-label">
                     <span class="zone-badge badge-groupby">GROUP BY</span>
-                    <span class="zone-hint zone-hint-groupby">Add a JOIN first to use GROUP BY</span>
+                    <span class="zone-hint zone-hint-groupby">Set a table in FROM first to use GROUP BY</span>
                 </div>
                 <div id="drop-groupby" class="drop-area drop-multi" data-zone="groupby">
                     <div class="drop-placeholder">
@@ -201,6 +201,16 @@
                         <span>Group by columns</span>
                     </div>
                 </div>
+            </section>
+
+            <!-- Zone 5b: HAVING -->
+            <section class="zone zone-having" id="zone-having">
+                <div class="zone-label">
+                    <span class="zone-badge badge-having">HAVING</span>
+                    <span class="zone-hint zone-hint-having">Add GROUP BY and an aggregate function to use HAVING</span>
+                </div>
+                <div id="having-conditions"></div>
+                <button id="btn-add-having" class="btn-add-zone" style="display:none">+ Add condition</button>
             </section>
 
             <!-- Zone 6: ORDER BY -->

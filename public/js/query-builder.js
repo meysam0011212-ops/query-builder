@@ -24,6 +24,7 @@
         joins:      [],       // [{ id, type, source, on: { leftSource, leftCol, rightSource, rightCol } }]
         conditions: [],       // [{ id, source, column, colType, operator, value, logic }]
         groupBy:     [],       // [{ source, column, label }]
+        having:      [],       // [{ aggregate, column, operator, value }]
         orderBy:    null,     // { source, column, label, direction }
 
         joinIdSeq:  0,
@@ -45,6 +46,9 @@
         orderbyControls:  $('orderby-controls'),
         dropGroupby:      $('drop-groupby'),
         zoneGroupby:      $('zone-groupby'),
+        havingConditions: $('having-conditions'),
+        btnAddHaving:     $('btn-add-having'),
+        zoneHaving:       $('zone-having'),
         joinList:         $('join-list'),
         conditionList:    $('condition-list'),
         btnAddJoin:       $('btn-add-join'),
@@ -781,7 +785,6 @@
     function bindGroupbyZone() {
         bindDropArea(DOM.dropGroupby, (data) => {
             if (!State.from) { showToast('Please set the main table (FROM) first', 'error'); return; }
-            if (!State.joins.length) { showToast('Add a JOIN first to use GROUP BY', 'error'); return; }
             if (data.type !== 'column') { showToast('You must drop a column', 'error'); return; }
             if (!isColumnAllowedForCondition(data.source)) {
                 showToast('This column is from a table not in FROM or JOINs and cannot be used in GROUP BY.', 'error');
@@ -806,6 +809,7 @@
             State.groupBy.push({ source: data.source, column: data.column, label: data.label });
             renderGroupbyTags();
             renderSelectTags();
+            updateHavingZone();
             updateDslPreview();
         });
     }
@@ -827,8 +831,11 @@
         State.groupBy.forEach((item, i) => {
             const tag = makeDroppedTag(item.source, item.column, item.label, () => {
                 State.groupBy.splice(i, 1);
+                State.having = State.having.filter(h => !(h.source === item.source && h.column === item.column));
                 renderGroupbyTags();
                 renderSelectTags();
+                renderHavingConditions();
+                updateHavingZone();
                 updateDslPreview();
             });
             DOM.dropGroupby.appendChild(tag);
@@ -836,19 +843,162 @@
     }
 
     function updateGroupbyZone() {
-        const hasJoins = State.joins.length > 0;
+        const enabled = !!State.from;
         if (DOM.zoneGroupby) {
-            DOM.zoneGroupby.classList.toggle('is-disabled', !hasJoins);
+            DOM.zoneGroupby.classList.toggle('is-disabled', !enabled);
         }
         const hint = DOM.zoneGroupby?.querySelector('.zone-hint-groupby');
         if (hint) {
-            hint.classList.toggle('is-hidden', hasJoins);
+            hint.classList.toggle('is-hidden', enabled);
         }
-        if (!hasJoins && State.groupBy.length) {
+        if (!enabled && State.groupBy.length) {
             State.groupBy = [];
+            State.having = [];
             renderGroupbyTags();
+            renderHavingConditions();
+            updateHavingZone();
             updateDslPreview();
         }
+    }
+
+    // =========================================================
+    // HAVING zone
+    // =========================================================
+    const HAVING_AGGREGATES = [
+        'AVG', 'BIT_AND', 'BIT_OR', 'BIT_XOR',
+        'COUNT', 'COUNT DISTINCT',
+        'GROUP_CONCAT', 'JSON_ARRAYAGG', 'JSON_OBJECTAGG',
+        'MAX', 'MIN', 'STD', 'STDDEV', 'STDDEV_POP', 'STDDEV_SAMP',
+        'SUM', 'VAR_POP', 'VAR_SAMP', 'VARIANCE',
+    ];
+    const HAVING_OPERATORS = ['=', '!=', '>', '<', '>=', '<=', 'LIKE', 'NOT LIKE'];
+
+    function havingColumns() {
+        const cols = State.select.map(s => ({
+            source: s.source,
+            column: s.column,
+            label: s.label || `${s.source}.${s.column}`,
+        }));
+        const hasCount = State.select.some(s => s.aggregate === 'COUNT');
+        if (hasCount) {
+            cols.push({ source: '*', column: '*', label: 'COUNT(*)' });
+        }
+        return cols;
+    }
+
+    function updateHavingZone() {
+        const enabled = State.groupBy.length > 0;
+        if (DOM.zoneHaving) {
+            DOM.zoneHaving.classList.toggle('is-disabled', !enabled);
+        }
+        const hint = DOM.zoneHaving?.querySelector('.zone-hint-having');
+        if (hint) {
+            hint.classList.toggle('is-hidden', enabled);
+        }
+        if (DOM.btnAddHaving) {
+            DOM.btnAddHaving.style.display = enabled ? '' : 'none';
+        }
+    }
+
+    function renderHavingConditions() {
+        DOM.havingConditions.innerHTML = '';
+
+        if (!State.having.length) {
+            updateHavingZone();
+            return;
+        }
+
+        State.having.forEach((cond, i) => {
+            const row = document.createElement('div');
+            row.className = 'having-row';
+            const inner = document.createElement('div');
+            inner.className = 'having-row-inner';
+
+            const aggSel = document.createElement('select');
+            aggSel.className = 'having-agg-sel';
+            HAVING_AGGREGATES.forEach(fn => {
+                const opt = document.createElement('option');
+                opt.value = fn;
+                opt.textContent = fn;
+                if (cond.aggregate === fn) opt.selected = true;
+                aggSel.appendChild(opt);
+            });
+            aggSel.addEventListener('change', () => {
+                State.having[i].aggregate = aggSel.value;
+                updateDslPreview();
+            });
+
+            const colSel = document.createElement('select');
+            colSel.className = 'having-col-sel';
+            havingColumns().forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = JSON.stringify({ source: c.source, column: c.column });
+                opt.textContent = c.label;
+                if (cond.source === c.source && cond.column === c.column) opt.selected = true;
+                colSel.appendChild(opt);
+            });
+            colSel.addEventListener('change', () => {
+                const parsed = JSON.parse(colSel.value);
+                State.having[i].source = parsed.source;
+                State.having[i].column = parsed.column;
+                updateDslPreview();
+            });
+
+            const opSel = document.createElement('select');
+            opSel.className = 'having-op-sel';
+            HAVING_OPERATORS.forEach(op => {
+                const opt = document.createElement('option');
+                opt.value = op;
+                opt.textContent = op;
+                if (cond.operator === op) opt.selected = true;
+                opSel.appendChild(opt);
+            });
+            opSel.addEventListener('change', () => {
+                State.having[i].operator = opSel.value;
+                updateDslPreview();
+            });
+
+            const valInput = document.createElement('input');
+            valInput.type = 'text';
+            valInput.placeholder = 'Value';
+            valInput.value = cond.value ?? '';
+            valInput.addEventListener('input', () => {
+                State.having[i].value = valInput.value;
+                updateDslPreview();
+            });
+
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'btn-remove-row';
+            removeBtn.type = 'button';
+            removeBtn.setAttribute('aria-label', 'Remove');
+            removeBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+            removeBtn.addEventListener('click', () => {
+                State.having.splice(i, 1);
+                renderHavingConditions();
+                updateDslPreview();
+            });
+
+            inner.append(aggSel, colSel, opSel, valInput, removeBtn);
+            row.appendChild(inner);
+            DOM.havingConditions.appendChild(row);
+        });
+    }
+
+    function bindHavingControls() {
+        DOM.btnAddHaving.addEventListener('click', () => {
+            if (!State.groupBy.length) return;
+            const cols = havingColumns();
+            if (!cols.length) return;
+            State.having.push({
+                aggregate: HAVING_AGGREGATES[0],
+                source: cols[0].source,
+                column: cols[0].column,
+                operator: HAVING_OPERATORS[0],
+                value: '',
+            });
+            renderHavingConditions();
+            updateDslPreview();
+        });
     }
 
     // =========================================================
@@ -959,6 +1109,21 @@
             dsl.group_by = State.groupBy.map(g => ({ source: g.source, column: g.column }));
         }
 
+        if (State.having.length) {
+            const validHaving = State.having.filter(h =>
+                h.aggregate && h.column && h.operator && h.value !== '' && h.value !== null
+            );
+            if (validHaving.length) {
+                dsl.having = validHaving.map(h => ({
+                    aggregate: h.aggregate,
+                    source:    h.source,
+                    column:    h.column,
+                    operator:  h.operator,
+                    value:     h.value,
+                }));
+            }
+        }
+
         if (State.orderBy) {
             dsl.order_by = {
                 source:    State.orderBy.source,
@@ -1016,6 +1181,14 @@
             label: getColumnLabel(item.source, item.column),
         }));
 
+        State.having = (dsl.having || []).map(item => ({
+            aggregate: item.aggregate || 'SUM',
+            source:    item.source || '',
+            column:    item.column || '',
+            operator:  item.operator || '=',
+            value:     item.value ?? '',
+        }));
+
         State.orderBy = dsl.order_by
             ? {
                 source: dsl.order_by.source,
@@ -1033,8 +1206,10 @@
         renderJoins();
         renderConditions();
         renderGroupbyTags();
+        renderHavingConditions();
         renderOrderbyTag();
         updateGroupbyZone();
+        updateHavingZone();
         updateButtons();
         updateDslPreview();
     }
@@ -2074,7 +2249,7 @@
 
     function resetBuilderState() {
         Object.assign(State, {
-            from: null, select: [], joins: [], conditions: [], groupBy: [], orderBy: null,
+            from: null, select: [], joins: [], conditions: [], groupBy: [], having: [], orderBy: null,
             joinIdSeq: 0, condIdSeq: 0,
         });
         renderFromTag();
@@ -2082,8 +2257,10 @@
         renderJoins();
         renderConditions();
         renderGroupbyTags();
+        renderHavingConditions();
         renderOrderbyTag();
         updateGroupbyZone();
+        updateHavingZone();
         updateDslPreview();
     }
 
@@ -2123,11 +2300,13 @@
         bindJoinControls();
         bindConditionControls();
         bindGroupbyZone();
+        bindHavingControls();
         bindOrderbyZone();
         bindRunExport();
         bindSidebarTabs();
         bindSourceSearch();
         updateGroupbyZone();
+        updateHavingZone();
 
         if (DOM.copyQueryUrlBtn) {
             DOM.copyQueryUrlBtn.addEventListener('click', copyCurrentQueryUrl);

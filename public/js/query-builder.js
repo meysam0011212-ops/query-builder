@@ -1678,6 +1678,7 @@
             user_name: report.user?.name ?? report.name ?? report.user_name ?? '—',
             status: report.status ?? 'pending',
             started_at: report.started_at ?? report.startedAt ?? null,
+            created_at: report.created_at ?? report.createdAt ?? null,
             completed_at: report.completed_at ?? report.completedAt ?? null,
             total_records: report.total_records ?? report.totalRecords ?? 0,
             processed_records: report.processed_records ?? report.processedRecords ?? 0,
@@ -1715,10 +1716,9 @@
             tr.innerHTML = `
                 <td>${escapeHtml(report.id)}</td>
                 <td>${escapeHtml(report.name)}</td>
-                <td>${escapeHtml(report.download_count)}</td>
                 <td><span class="report-status ${statusClass(report.status)}">${statusIconInline(report.status)} ${escapeHtml(report.status)}</span></td>
-                <td>${escapeHtml(formatReportDate(report.started_at))}</td>
-                <td>${escapeHtml(formatReportDate(report.completed_at))}</td>
+                <td>${escapeHtml(formatReportDate(report.created_at))}</td>
+                <td>${escapeHtml(report.download_count)}</td>
             `;
             tr.addEventListener('click', () => {
                 State.activeReportId = report.id;

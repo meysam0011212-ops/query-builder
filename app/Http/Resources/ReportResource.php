@@ -33,6 +33,7 @@ class ReportResource extends JsonResource
             'query' => $this->resource->query,
             'metadata' => $this->resource->metadata,
             'started_at' => $this->resource->started_at,
+            'created_at' => $this->resource->created_at,
             'completed_at' => $this->resource->completed_at,
             'user' => $this->whenLoaded('user'),
             'q' => $this->whenLoaded('q'),

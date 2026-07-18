@@ -69,10 +69,9 @@
                     <tr>
                         <th>id</th>
                         <th>User Name</th>
-                        <th>Download Count</th>
                         <th>Status</th>
-                        <th>Start Time</th>
-                        <th>End Time</th>
+                        <th>Created At</th>
+                        <th>Download Count</th>
                     </tr>
                     </thead>
                     <tbody id="reports-tbody">

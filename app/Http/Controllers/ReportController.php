@@ -29,18 +29,6 @@ class ReportController extends Controller
         $this->limitation_time_for_export = config('app.limitation_time_for_export', 10);
     }
 
-    // this is just for testing notification and it's temporary
-    public function notify(string $id)
-    {
-//        event(new MyEvent('hello world'));
-        $report = Report::query()->findOrFail($id);
-        event(new ReportEvent($report->asDTO()));
-
-        return response()->json([
-            'result' => 'ok',
-        ]);
-    }
-
     public function list(Request $request)
     {
         return ReportResource::collection($this->reportService->all());

@@ -20,7 +20,6 @@ Route::middleware(['auth:sanctum'])->prefix('query-builder')->name('query-builde
 
     Route::prefix('reports')->name('report.')->group(function () {
         Route::get('/', [ReportController::class, 'list'])->name('list');
-        Route::post('notify/{id}', [ReportController::class, 'notify'])->name('notify');
         Route::post('generate', [ReportController::class, 'generate'])->name('generate');
         Route::get('/{id}/download', [ReportController::class, 'download'])->name('download');
         Route::get('/{id}', [ReportController::class, 'show'])->name('show');

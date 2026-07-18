@@ -1122,7 +1122,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 #results-table th {
     background: var(--bg-elevated);
     padding: 8px 12px;
-    text-align: right;
+    text-align: left;
     color: var(--text-secondary);
     font-weight: 600;
     border-bottom: 1px solid var(--border);

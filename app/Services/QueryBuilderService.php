@@ -27,7 +27,7 @@ class QueryBuilderService
     // -------------------------------------------------------------------------
 
     /**
-     * لیست سورس‌های مجاز را برای ارسال به فرانت برمی‌گرداند
+     * Returns the list of allowed sources for the frontend.
      */
     public function getAvailableSources(): array
     {
@@ -55,7 +55,7 @@ class QueryBuilderService
     }
 
     /**
-     * متادیتا (operators، joinTypes) را برای فرانت برمی‌گرداند
+     * Returns metadata (operators, joinTypes) for the frontend.
      */
     public function getMetadata(): array
     {
@@ -174,7 +174,7 @@ class QueryBuilderService
     }
 
     /**
-     * ذخیره‌های کاربر را برای نمایش در UI برمی‌گرداند
+     * Returns saved queries for the UI.
      */
     public function getSavedQueries(): array
     {
@@ -220,9 +220,9 @@ class QueryBuilderService
     }
 
     /**
-     * DSL را اعتبارسنجی و اجرا می‌کند
+     * Validates and executes the DSL query.
      *
-     * @throws \InvalidArgumentException در صورت خطا در ورودی
+     * @throws \InvalidArgumentException on invalid input
      * @return array{rows: array, total: int}
      */
     public function execute(array $dsl, int $page = 1, int $perPage = null): array
@@ -411,10 +411,10 @@ class QueryBuilderService
 
     private function validate(array $dsl): void
     {
-        // بررسی وجود سورس اصلی
+        // Validate main source
         $this->assertAllowedSource($dsl['from'] ?? null);
 
-        // بررسی ستون‌های انتخابی
+        // Validate selected columns
         if (!empty($dsl['select'])) {
             foreach ($dsl['select'] as $item) {
                 $this->assertAllowedColumn($item['source'], $item['column']);
@@ -425,11 +425,11 @@ class QueryBuilderService
             }
         }
 
-        // بررسی تعداد و نوع join‌ها
+        // Validate JOIN count and type
         $joins = $dsl['joins'] ?? [];
         if (count($joins) > $this->config['max_joins']) {
             throw new \InvalidArgumentException(
-                "حداکثر تعداد join مجاز {$this->config['max_joins']} است."
+                "Maximum allowed JOIN count is {$this->config['max_joins']}."
             );
         }
 
@@ -438,11 +438,11 @@ class QueryBuilderService
             $this->assertAllowedSource($join['source'] ?? null);
         }
 
-        // بررسی شرط‌ها
+        // Validate conditions count
         $conditions = $dsl['conditions'] ?? [];
         if (count($conditions) > $this->config['max_conditions']) {
             throw new \InvalidArgumentException(
-                "حداکثر تعداد شرط مجاز {$this->config['max_conditions']} است."
+                "Maximum allowed condition count is {$this->config['max_conditions']}."
             );
         }
 
@@ -451,11 +451,11 @@ class QueryBuilderService
             $this->assertAllowedOperator($cond['source'], $cond['column'], $cond['operator']);
         }
 
-        // بررسی order by
+        // Validate ORDER BY
         if (!empty($dsl['order_by'])) {
             $this->assertAllowedColumn($dsl['order_by']['source'], $dsl['order_by']['column']);
             if (!in_array(strtoupper($dsl['order_by']['direction'] ?? 'ASC'), ['ASC', 'DESC'])) {
-                throw new \InvalidArgumentException('جهت مرتب‌سازی باید ASC یا DESC باشد.');
+                throw new \InvalidArgumentException('Sort direction must be ASC or DESC.');
             }
             $agg = strtoupper($dsl['order_by']['aggregate'] ?? '');
             if ($agg && !in_array($agg, self::ALLOWED_AGGREGATES, true)) {
@@ -463,14 +463,14 @@ class QueryBuilderService
             }
         }
 
-        // بررسی group by
+        // Validate GROUP BY
         if (!empty($dsl['group_by'])) {
             foreach ($dsl['group_by'] as $item) {
                 $this->assertAllowedColumn($item['source'], $item['column']);
             }
         }
 
-        // بررسی having
+        // Validate HAVING
         if (!empty($dsl['having'])) {
             $allowedHavingOps = ['=', '!=', '>', '<', '>=', '<=', 'LIKE', 'NOT LIKE'];
             foreach ($dsl['having'] as $cond) {
@@ -492,7 +492,7 @@ class QueryBuilderService
     private function assertAllowedSource(?string $source): void
     {
         if (!$source || !array_key_exists($source, $this->config['sources'])) {
-            throw new \InvalidArgumentException("سورس «{$source}» مجاز نیست.");
+            throw new \InvalidArgumentException("Source \"{$source}\" is not allowed.");
         }
     }
 
@@ -501,14 +501,14 @@ class QueryBuilderService
         $this->assertAllowedSource($source);
 
         if (!array_key_exists($column, $this->config['sources'][$source]['columns'])) {
-            throw new \InvalidArgumentException("ستون «{$column}» در «{$source}» مجاز نیست.");
+            throw new \InvalidArgumentException("Column \"{$column}\" in \"{$source}\" is not allowed.");
         }
     }
 
     private function assertAllowedJoinType(string $type): void
     {
         if (!in_array(strtoupper($type), $this->config['join_types'])) {
-            throw new \InvalidArgumentException("نوع join «{$type}» مجاز نیست.");
+            throw new \InvalidArgumentException("Join type \"{$type}\" is not allowed.");
         }
     }
 
@@ -519,7 +519,7 @@ class QueryBuilderService
 
         if (!in_array(strtoupper($operator), array_map('strtoupper', $allowedOps))) {
             throw new \InvalidArgumentException(
-                "عملگر «{$operator}» برای ستون «{$column}» مجاز نیست."
+                "Operator \"{$operator}\" is not allowed for column \"{$column}\"."
             );
         }
     }
@@ -778,9 +778,9 @@ class QueryBuilderService
 
     private function quoteIdentifier(string $name): string
     {
-        // فقط حروف، اعداد و underscore مجاز است
+        // Only letters, numbers, and underscores are allowed
         if (!preg_match('/^[a-zA-Z0-9_]+$/', $name)) {
-            throw new \InvalidArgumentException("شناسه نامعتبر: «{$name}»");
+            throw new \InvalidArgumentException("Invalid identifier: \"{$name}\"");
         }
 
         return "`{$name}`";

@@ -4,6 +4,9 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -20,4 +23,25 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );
+
+        $exceptions->renderable(function (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        });
+
+        $exceptions->renderable(function (NotFoundHttpException $e) {
+            return response()->json(['message' => 'Resource not found'], 404);
+        });
+
+        $exceptions->renderable(function (MethodNotAllowedHttpException $e) {
+            return response()->json(['message' => 'Method not allowed'], 405);
+        });
+
+        $exceptions->renderable(function (TooManyRequestsHttpException $e) {
+            return response()->json(['message' => 'Too many requests. Please try again later.'], 429);
+        });
+
+        $exceptions->renderable(function (\Throwable $e) {
+            report($e);
+            return response()->json(['message' => 'Internal server error'], 500);
+        });
     })->create();

@@ -3,11 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enum\ReportStatusEnum;
-use App\Events\MyEvent;
-use App\Events\ReportEvent;
 use App\Http\Requests\QueryRequest;
 use App\Http\Resources\ReportResource;
-use App\Models\Report;
 use App\Models\ReportDownload;
 use App\Services\QueryBuilderService;
 use App\Services\ReportService;
@@ -24,8 +21,7 @@ class ReportController extends Controller
     public function __construct(
         private readonly QueryBuilderService $service,
         private readonly ReportService $reportService,
-    )
-    {
+    ) {
         $this->limitation_time_for_export = config('app.limitation_time_for_export', 10);
     }
 
@@ -40,19 +36,19 @@ class ReportController extends Controller
 
         Log::debug('$report', $report->toArray());
 
-        if ($report->status === ReportStatusEnum::PENDING || ReportStatusEnum::PROCESSING === $report->status ) {
+        if ($report->status === ReportStatusEnum::PENDING || $report->status === ReportStatusEnum::PROCESSING) {
             return response()->json([
-                'message' => 'گزارش هنوز تکمیل نشده است.',
+                'message' => 'Report has not been completed yet',
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         } elseif ($report->status === ReportStatusEnum::FAILED) {
             return response()->json([
-                'message' => 'گزارش با خطا مواجه شده است.',
+                'message' => 'Report has failed',
             ], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
         $rd = ReportDownload::query()->create([
             'report_id' => $report->id,
-            'user_id' => auth()->id(),
+            'user_id'   => auth()->id(),
         ]);
 
         Log::debug('rd', [$rd]);
@@ -67,40 +63,33 @@ class ReportController extends Controller
 
     public function generate(QueryRequest $request): JsonResponse
     {
-        try {
-            $queryId = $request->input('query_id');
-            if (!$queryId) {
-                return response()->json([
-                    'message' => 'ابتدا کوئری را ذخیره یا بارگذاری کنید',
-                ], 422);
-            }
-
-            $key = "report:{$request->user()->id}-$queryId";
-            $limiter = RateLimiter::attempt($key, 1, function () {
-                return $this->limitation_time_for_export; // 1 request per minute
-            });
-
-            if (!$limiter) {
-                return response()->json([
-                    'message' => 'شما در حال حاضر یک درخواست ثبت گزارش برای این کوئری دارید. لطفاً کمی صبر کنید و دوباره تلاش کنید.',
-                ], 429);
-            }
-
-            $report = $this->service->export($request->input('query'), $request->user()->id, (int) $queryId);
-
+        $queryId = $request->input('query_id');
+        if (!$queryId) {
             return response()->json([
-                'message' => 'درخواست ثبت گزارش با موفقیت ساخته شد',
-                'data'    => [
-                    'id'         => $report->id,
-                    'query'      => $report->query,
-                    'created_at' => $report->created_at?->toIso8601String(),
-                ],
-            ]);
-        } catch (\Throwable $e) {
-            report($e);
-            return response()->json([
-                'message' => 'خطا در درخواست ثبت گزارش',
-            ], 500);
+                'message' => 'Please save or load a query first',
+            ], 422);
         }
+
+        $key = "report:{$request->user()->id}-$queryId";
+        $limiter = RateLimiter::attempt($key, 1, function () {
+            return $this->limitation_time_for_export;
+        });
+
+        if (!$limiter) {
+            return response()->json([
+                'message' => 'You already have a pending report for this query. Please wait and try again.',
+            ], 429);
+        }
+
+        $report = $this->service->export($request->input('query'), $request->user()->id, (int) $queryId);
+
+        return response()->json([
+            'message' => 'Report request created successfully',
+            'data'    => [
+                'id'         => $report->id,
+                'query'      => $report->query,
+                'created_at' => $report->created_at?->toIso8601String(),
+            ],
+        ]);
     }
 }

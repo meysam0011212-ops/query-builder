@@ -457,6 +457,10 @@ class QueryBuilderService
             if (!in_array(strtoupper($dsl['order_by']['direction'] ?? 'ASC'), ['ASC', 'DESC'])) {
                 throw new \InvalidArgumentException('جهت مرتب‌سازی باید ASC یا DESC باشد.');
             }
+            $agg = strtoupper($dsl['order_by']['aggregate'] ?? '');
+            if ($agg && !in_array($agg, self::ALLOWED_AGGREGATES, true)) {
+                throw new \InvalidArgumentException("Aggregate function '{$agg}' is not allowed in ORDER BY.");
+            }
         }
 
         // بررسی group by
@@ -686,10 +690,21 @@ class QueryBuilderService
             return '';
         }
 
+        $aggregate = strtoupper($orderBy['aggregate'] ?? '');
         $col       = $this->quoteIdentifier($orderBy['source']) . '.' . $this->quoteIdentifier($orderBy['column']);
         $direction = strtoupper($orderBy['direction'] ?? 'ASC');
 
-        return "{$col} {$direction}";
+        if ($aggregate && in_array($aggregate, self::ALLOWED_AGGREGATES, true)) {
+            if ($aggregate === 'COUNT DISTINCT') {
+                $expr = "COUNT(DISTINCT {$col})";
+            } else {
+                $expr = "{$aggregate}({$col})";
+            }
+        } else {
+            $expr = $col;
+        }
+
+        return "{$expr} {$direction}";
     }
 
     private function buildGroupBy(array $groupBy): string

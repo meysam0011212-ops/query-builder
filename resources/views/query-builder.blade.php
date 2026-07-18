@@ -217,20 +217,17 @@
             <section class="zone" id="zone-orderby">
                 <div class="zone-label">
                     <span class="zone-badge badge-order">ORDER BY</span>
-                    <span class="zone-hint">Drop a column to sort by</span>
-                </div>
-                <div id="drop-orderby" class="drop-area drop-single" data-zone="orderby">
-                    <div class="drop-placeholder">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
-                        <span>Sorting</span>
-                    </div>
+                    <span class="zone-hint">Select a column or aggregate to sort by</span>
                 </div>
                 <div id="orderby-controls">
+                    <select id="orderby-select">
+                        <option value="">— Select —</option>
+                    </select>
                     <label class="radio-group">
-                        <input type="radio" name="order_dir" value="ASC" checked> Ascending
+                        <input type="radio" name="order_dir" value="ASC" checked> ASC
                     </label>
                     <label class="radio-group">
-                        <input type="radio" name="order_dir" value="DESC"> Descending
+                        <input type="radio" name="order_dir" value="DESC"> DESC
                     </label>
                 </div>
             </section>

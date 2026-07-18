@@ -42,7 +42,7 @@
         savedQueryList:   $('saved-query-list'),
         dropFrom:         $('drop-from'),
         dropSelect:       $('drop-select'),
-        dropOrderby:      $('drop-orderby'),
+        orderbySelect:    $('orderby-select'),
         orderbyControls:  $('orderby-controls'),
         dropGroupby:      $('drop-groupby'),
         zoneGroupby:      $('zone-groupby'),
@@ -332,7 +332,7 @@
             renderSelectTags();
             renderJoins();
             renderConditions();
-            renderOrderbyTag();
+            syncOrderbyControls();
             updateButtons();
             updateDslPreview();
         });
@@ -362,7 +362,7 @@
             renderSelectTags();
             renderJoins();
             renderConditions();
-            renderOrderbyTag();
+            syncOrderbyControls();
             updateButtons();
             updateDslPreview();
         });
@@ -465,6 +465,8 @@
 
             DOM.dropSelect.appendChild(wrapper);
         });
+
+        renderOrderbyOptions();
     }
 
     // =========================================================
@@ -1004,21 +1006,60 @@
     // =========================================================
     // ORDER BY zone
     // =========================================================
-    function bindOrderbyZone() {
-        bindDropArea(DOM.dropOrderby, (data) => {
-            if (!State.from) { showToast('Please set the main table (FROM) first', 'error'); return; }
-            if (data.type !== 'column') { showToast('You must drop a column', 'error'); return; }
-            if (!isColumnAllowedForCondition(data.source)) {
-                showToast('This column is from a table not in FROM or JOINs and cannot be used in ORDER BY.', 'error');
+    function renderOrderbyOptions() {
+        const sel = DOM.orderbySelect;
+        if (!sel) return;
+        const prevVal = sel.value;
+        sel.innerHTML = '<option value="">— Select —</option>';
+
+        State.select.forEach((s, i) => {
+            const opt = document.createElement('option');
+            if (s.aggregate) {
+                const slug = `agg_${i}`;
+                opt.value = slug;
+                opt.textContent = `${s.aggregate}(${s.column}) — ${s.label}`;
+            } else {
+                opt.value = `col_${s.source}::${s.column}`;
+                opt.textContent = s.label;
+            }
+            sel.appendChild(opt);
+        });
+
+        if (prevVal) sel.value = prevVal;
+    }
+
+    function bindOrderbyControls() {
+        DOM.orderbySelect.addEventListener('change', () => {
+            const val = DOM.orderbySelect.value;
+            if (!val) {
+                State.orderBy = null;
+                updateDslPreview();
                 return;
             }
 
-            State.orderBy = {
-                source: data.source, column: data.column,
-                label: data.label,
-                direction: document.querySelector('input[name="order_dir"]:checked')?.value || 'ASC'
-            };
-            renderOrderbyTag();
+            const dir = document.querySelector('input[name="order_dir"]:checked')?.value || 'ASC';
+
+            if (val.startsWith('agg_')) {
+                const idx = parseInt(val.replace('agg_', ''), 10);
+                const item = State.select[idx];
+                if (item) {
+                    State.orderBy = {
+                        source:    item.source,
+                        column:    item.column,
+                        aggregate: item.aggregate,
+                        direction: dir,
+                    };
+                }
+            } else {
+                const [, srcCol] = val.split('col_');
+                const [source, column] = (srcCol || '').split('::');
+                State.orderBy = {
+                    source,
+                    column,
+                    aggregate: null,
+                    direction: dir,
+                };
+            }
             updateDslPreview();
         });
 
@@ -1032,28 +1073,22 @@
         });
     }
 
-    function renderOrderbyTag() {
-        DOM.dropOrderby.innerHTML = '';
-
+    function syncOrderbyControls() {
         if (!State.orderBy) {
-            DOM.dropOrderby.classList.remove('has-content');
-            DOM.dropOrderby.innerHTML = `
-                <div class="drop-placeholder">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
-                    <span>Sort</span>
-                </div>`;
-            DOM.orderbyControls.style.display = 'none';
+            DOM.orderbySelect.value = '';
             return;
         }
 
-        DOM.dropOrderby.classList.add('has-content');
-        const tag = makeDroppedTag(State.orderBy.source, State.orderBy.column, State.orderBy.label, () => {
-            State.orderBy = null;
-            renderOrderbyTag();
-            updateDslPreview();
-        });
-        DOM.dropOrderby.appendChild(tag);
-        DOM.orderbyControls.style.display = 'flex';
+        const ob = State.orderBy;
+        if (ob.aggregate) {
+            const idx = State.select.findIndex(s => s.source === ob.source && s.column === ob.column && s.aggregate === ob.aggregate);
+            if (idx >= 0) DOM.orderbySelect.value = `agg_${idx}`;
+        } else {
+            DOM.orderbySelect.value = `col_${ob.source}::${ob.column}`;
+        }
+
+        const dirRadio = document.querySelector(`input[name="order_dir"][value="${ob.direction}"]`);
+        if (dirRadio) dirRadio.checked = true;
     }
 
     // =========================================================
@@ -1130,6 +1165,9 @@
                 column:    State.orderBy.column,
                 direction: State.orderBy.direction,
             };
+            if (State.orderBy.aggregate) {
+                dsl.order_by.aggregate = State.orderBy.aggregate;
+            }
         }
 
         return dsl;
@@ -1191,9 +1229,9 @@
 
         State.orderBy = dsl.order_by
             ? {
-                source: dsl.order_by.source,
-                column: dsl.order_by.column,
-                label: getColumnLabel(dsl.order_by.source, dsl.order_by.column),
+                source:    dsl.order_by.source,
+                column:    dsl.order_by.column,
+                aggregate: dsl.order_by.aggregate || null,
                 direction: dsl.order_by.direction || 'ASC',
             }
             : null;
@@ -1207,7 +1245,7 @@
         renderConditions();
         renderGroupbyTags();
         renderHavingConditions();
-        renderOrderbyTag();
+        syncOrderbyControls();
         updateGroupbyZone();
         updateHavingZone();
         updateButtons();
@@ -2258,7 +2296,7 @@
         renderConditions();
         renderGroupbyTags();
         renderHavingConditions();
-        renderOrderbyTag();
+        syncOrderbyControls();
         updateGroupbyZone();
         updateHavingZone();
         updateDslPreview();
@@ -2301,7 +2339,7 @@
         bindConditionControls();
         bindGroupbyZone();
         bindHavingControls();
-        bindOrderbyZone();
+        bindOrderbyControls();
         bindRunExport();
         bindSidebarTabs();
         bindSourceSearch();

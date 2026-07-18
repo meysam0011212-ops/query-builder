@@ -890,11 +890,17 @@ body {
    ORDER BY Controls
    ============================================================ */
 #orderby-controls {
-    display: none;
-    gap: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
     margin-top: 10px;
     padding-top: 10px;
     border-top: 1px solid var(--border);
+}
+
+#orderby-select {
+    flex: 1;
+    min-width: 0;
 }
 
 .radio-group {

@@ -446,12 +446,26 @@
             if (hasGroupBy || item.aggregate) {
                 const aggSel = document.createElement('select');
                 aggSel.className = 'select-aggregate';
-                ['', 'AVG', 'BIT_AND', 'BIT_OR', 'BIT_XOR', 'COUNT', 'COUNT DISTINCT', 'GROUP_CONCAT', 'JSON_ARRAYAGG', 'JSON_OBJECTAGG', 'MAX', 'MIN', 'STD', 'STDDEV', 'STDDEV_POP', 'STDDEV_SAMP', 'SUM', 'VAR_POP', 'VAR_SAMP', 'VARIANCE'].forEach(fn => {
-                    const opt = document.createElement('option');
-                    opt.value = fn;
-                    opt.textContent = fn || '—';
-                    if ((item.aggregate || '') === fn) opt.selected = true;
-                    aggSel.appendChild(opt);
+                const placeholder = document.createElement('option');
+                placeholder.value = '';
+                placeholder.textContent = '—';
+                if (!(item.aggregate)) placeholder.selected = true;
+                aggSel.appendChild(placeholder);
+                const groups = [
+                    { label: 'Most Used', fns: ['COUNT', 'COUNT DISTINCT', 'SUM', 'AVG', 'MIN', 'MAX', 'GROUP_CONCAT'] },
+                    { label: 'Others',    fns: ['BIT_AND', 'BIT_OR', 'BIT_XOR', 'JSON_ARRAYAGG', 'JSON_OBJECTAGG', 'STD', 'STDDEV', 'STDDEV_POP', 'STDDEV_SAMP', 'VAR_POP', 'VAR_SAMP', 'VARIANCE'] },
+                ];
+                groups.forEach(grp => {
+                    const og = document.createElement('optgroup');
+                    og.label = grp.label;
+                    grp.fns.forEach(fn => {
+                        const opt = document.createElement('option');
+                        opt.value = fn;
+                        opt.textContent = fn;
+                        if ((item.aggregate || '') === fn) opt.selected = true;
+                        og.appendChild(opt);
+                    });
+                    aggSel.appendChild(og);
                 });
                 aggSel.addEventListener('change', () => {
                     State.select[i].aggregate = aggSel.value || null;

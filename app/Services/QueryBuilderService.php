@@ -283,7 +283,9 @@ class QueryBuilderService
 
         $count = 0;
 
-        $onePercent = intval($report->total_records / 100) ?? 100;
+        Log::debug(sprintf('Report %s: total_records=%d', $report?->id, $report?->total_records));
+
+        $onePercent = $report->total_records > 100 ? intval($report->total_records / 100) : 10;
 
         while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
             $count++;

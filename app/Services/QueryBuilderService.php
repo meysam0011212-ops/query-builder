@@ -442,16 +442,14 @@ class QueryBuilderService
 
         // Validate conditions count
         $conditions = $dsl['conditions'] ?? [];
-        if (count($conditions) > $this->config['max_conditions']) {
+        $totalConditions = $this->countConditions($conditions);
+        if ($totalConditions > $this->config['max_conditions']) {
             throw new \InvalidArgumentException(
                 "Maximum allowed condition count is {$this->config['max_conditions']}."
             );
         }
 
-        foreach ($conditions as $cond) {
-            $this->assertAllowedColumn($cond['source'], $cond['column']);
-            $this->assertAllowedOperator($cond['source'], $cond['column'], $cond['operator']);
-        }
+        $this->validateConditions($conditions);
 
         // Validate ORDER BY
         if (!empty($dsl['order_by'])) {
@@ -645,20 +643,35 @@ class QueryBuilderService
             return ['', []];
         }
 
+        return $this->buildConditionItems($conditions);
+    }
+
+    private function buildConditionItems(array $items): array
+    {
         $parts    = [];
         $bindings = [];
 
-        foreach ($conditions as $index => $cond) {
-            $col      = $this->quoteIdentifier($cond['source']) . '.' . $this->quoteIdentifier($cond['column']);
-            $operator = strtoupper($cond['operator']);
-            $value    = $cond['value'];
-            $logic    = ($index === 0) ? '' : strtoupper($cond['logic'] ?? 'AND');
+        foreach ($items as $index => $item) {
+            if (isset($item['group'])) {
+                [$groupSql, $groupBindings] = $this->buildConditionItems($item['group']);
+                if ($groupSql !== '') {
+                    $logic  = ($index === 0) ? '' : strtoupper($item['logic'] ?? 'AND');
+                    $prefix = $logic ? "{$logic} " : '';
+                    $parts[]    = "{$prefix}({$groupSql})";
+                    $bindings   = array_merge($bindings, $groupBindings);
+                }
+            } else {
+                $col      = $this->quoteIdentifier($item['source']) . '.' . $this->quoteIdentifier($item['column']);
+                $operator = strtoupper($item['operator']);
+                $value    = $item['value'];
+                $logic    = ($index === 0) ? '' : strtoupper($item['logic'] ?? 'AND');
 
-            [$condSql, $condBindings] = $this->buildCondition($col, $operator, $value);
+                [$condSql, $condBindings] = $this->buildCondition($col, $operator, $value);
 
-            $prefix  = $logic ? "{$logic} " : '';
-            $parts[] = "{$prefix}{$condSql}";
-            $bindings = array_merge($bindings, $condBindings);
+                $prefix  = $logic ? "{$logic} " : '';
+                $parts[] = "{$prefix}{$condSql}";
+                $bindings = array_merge($bindings, $condBindings);
+            }
         }
 
         return [implode(' ', $parts), $bindings];
@@ -684,6 +697,31 @@ class QueryBuilderService
                 [$value],
             ],
         };
+    }
+
+    private function countConditions(array $items): int
+    {
+        $count = 0;
+        foreach ($items as $item) {
+            if (isset($item['group'])) {
+                $count += $this->countConditions($item['group']);
+            } else {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    private function validateConditions(array $items): void
+    {
+        foreach ($items as $item) {
+            if (isset($item['group'])) {
+                $this->validateConditions($item['group']);
+            } else {
+                $this->assertAllowedColumn($item['source'], $item['column']);
+                $this->assertAllowedOperator($item['source'], $item['column'], $item['operator']);
+            }
+        }
     }
 
     private function buildOrderBy(?array $orderBy): string

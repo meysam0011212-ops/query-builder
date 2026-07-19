@@ -834,6 +834,88 @@ body {
 }
 
 /* ============================================================
+   Condition Group (nested conditions)
+   ============================================================ */
+.condition-group {
+    border: 1px solid var(--border-strong);
+    border-left: 3px solid var(--accent-orange);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    animation: fadeIn .2s ease;
+    background: rgba(210,153,34,.03);
+}
+
+.condition-group-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+
+.condition-group-label {
+    color: var(--accent-orange);
+    font-size: 1.1rem;
+    font-weight: 700;
+    font-family: monospace;
+    line-height: 1;
+    opacity: .7;
+}
+
+.condition-group-label-close {
+    display: block;
+    margin-top: 4px;
+}
+
+.condition-group-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 16px;
+}
+
+.condition-group-list .condition-row {
+    border-color: var(--border);
+}
+
+.btn-add-condition-in-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: none;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-size: .75rem;
+    padding: 3px 10px;
+    cursor: pointer;
+}
+
+.btn-add-condition-in-group:hover {
+    border-color: var(--accent-orange);
+    color: var(--accent-orange);
+}
+
+.btn-remove-group {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    transition: color .1s, background .1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+}
+
+.btn-remove-group:hover {
+    color: var(--accent-red);
+    background: rgba(248,81,73,.1);
+}
+
+/* ============================================================
    HAVING Conditions
    ============================================================ */
 .having-row {

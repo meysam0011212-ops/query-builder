@@ -22,13 +22,14 @@
         from:       null,     // { source, label }
         select:     [],       // [{ source, column, label }]
         joins:      [],       // [{ id, type, source, on: { leftSource, leftCol, rightSource, rightCol } }]
-        conditions: [],       // [{ id, source, column, colType, operator, value, logic }]
+        conditions: [],       // [{ type:'condition', id, source, column, colType, operator, value, logic } | { type:'group', id, logic, conditions:[...] }]
         groupBy:     [],       // [{ source, column, label }]
         having:      [],       // [{ aggregate, column, operator, value }]
         orderBy:    null,     // { source, column, label, direction }
 
         joinIdSeq:  0,
         condIdSeq:  0,
+        groupIdSeq: 0,
     };
 
     // =========================================================
@@ -53,6 +54,7 @@
         conditionList:    $('condition-list'),
         btnAddJoin:       $('btn-add-join'),
         btnAddCondition:  $('btn-add-condition'),
+        btnAddGroup:      $('btn-add-group'),
         btnRun:           $('btn-run'),
         btnSave:           $('btn-save'),
         btnExport:        $('btn-export'),
@@ -119,11 +121,12 @@
     // Templates
     // =========================================================
     const Templates = {
-        sourceCard:    document.getElementById('tpl-source-card').content,
-        columnChip:    document.getElementById('tpl-column-chip').content,
-        droppedTag:    document.getElementById('tpl-dropped-tag').content,
-        joinRow:       document.getElementById('tpl-join-row').content,
-        conditionRow:  document.getElementById('tpl-condition-row').content,
+        sourceCard:      document.getElementById('tpl-source-card').content,
+        columnChip:      document.getElementById('tpl-column-chip').content,
+        droppedTag:      document.getElementById('tpl-dropped-tag').content,
+        joinRow:         document.getElementById('tpl-join-row').content,
+        conditionRow:    document.getElementById('tpl-condition-row').content,
+        conditionGroup:  document.getElementById('tpl-condition-group').content,
     };
 
     // =========================================================
@@ -326,6 +329,7 @@
             State.select = [];
             State.joins  = [];
             State.conditions = [];
+            State.groupIdSeq = 0;
             State.orderBy = null;
 
             renderFromTag();
@@ -357,6 +361,7 @@
             State.select = [];
             State.joins  = [];
             State.conditions = [];
+            State.groupIdSeq = 0;
             State.orderBy = null;
             renderFromTag();
             renderSelectTags();
@@ -598,16 +603,40 @@
     // =========================================================
     // WHERE conditions
     // =========================================================
+
+    // WeakMap to associate "Add Condition in group" buttons with their group object
+    const groupBtnMap = new WeakMap();
+
+    function makeNewCondition() {
+        return {
+            type: 'condition',
+            id: ++State.condIdSeq,
+            source: null, column: null, colType: null,
+            operator: null, value: null,
+            logic: 'AND'
+        };
+    }
+
+    function makeNewGroup() {
+        return {
+            type: 'group',
+            id: ++State.groupIdSeq,
+            logic: 'AND',
+            conditions: [makeNewCondition()]
+        };
+    }
+
     function bindConditionControls() {
         DOM.btnAddCondition.addEventListener('click', () => {
             if (!State.from) return;
+            State.conditions.push(makeNewCondition());
+            renderConditions();
+            updateDslPreview();
+        });
 
-            const id = ++State.condIdSeq;
-            State.conditions.push({
-                id, source: null, column: null, colType: null,
-                operator: null, value: null,
-                logic: 'AND'
-            });
+        DOM.btnAddGroup.addEventListener('click', () => {
+            if (!State.from) return;
+            State.conditions.push(makeNewGroup());
             renderConditions();
             updateDslPreview();
         });
@@ -615,100 +644,152 @@
 
     function renderConditions() {
         DOM.conditionList.innerHTML = '';
+        renderConditionItems(State.conditions, DOM.conditionList);
+    }
 
-        State.conditions.forEach((cond, i) => {
-            const row = Templates.conditionRow.cloneNode(true);
-            const rowEl = row.querySelector('.condition-row');
-            rowEl.dataset.index = i;
-
-            // Logic (AND/OR) — only from the second condition onwards
-            const logicSel = row.querySelector('.select-logic');
-            if (i > 0) {
-                logicSel.classList.remove('is-hidden');
-                logicSel.value = cond.logic || 'AND';
-                logicSel.addEventListener('change', () => {
-                    State.conditions[i].logic = logicSel.value;
-                    updateDslPreview();
-                });
+    function renderConditionItems(items, container) {
+        items.forEach((item, i) => {
+            const isFirst = (i === 0);
+            if (item.type === 'group') {
+                renderConditionGroup(item, i, items, container, isFirst);
             } else {
-                logicSel.classList.add('is-hidden');
+                renderConditionRow(item, i, items, container, isFirst);
             }
-
-            // Drop area for column
-            const dropArea = row.querySelector('.drop-area');
-            if (cond.source && cond.column) {
-                dropArea.innerHTML = '';
-                dropArea.classList.add('has-content');
-                const tag = makeDroppedTag(cond.source, cond.column, cond.label || cond.column, () => {
-                    State.conditions[i].source   = null;
-                    State.conditions[i].column   = null;
-                    State.conditions[i].colType  = null;
-                    State.conditions[i].operator = null;
-                    State.conditions[i].value    = null;
-                    renderConditions();
-                    updateDslPreview();
-                });
-                dropArea.appendChild(tag);
-            }
-
-            bindDropArea(dropArea, (data) => {
-                if (data.type !== 'column') { showToast('You must drop a column', 'error'); return; }
-                if (!State.from) { showToast('Please set the main table (FROM) first', 'error'); return; }
-                if (!isColumnAllowedForCondition(data.source)) {
-                    showToast('This column is from a table not in FROM or JOINs and cannot be used in the WHERE condition.', 'error');
-                    return;
-                }
-
-                State.conditions[i].source   = data.source;
-                State.conditions[i].column   = data.column;
-                State.conditions[i].colType  = data.colType;
-                State.conditions[i].label    = data.label;
-                State.conditions[i].operator = null;
-                State.conditions[i].value    = null;
-                renderConditions();
-                updateDslPreview();
-            });
-
-            // Operator select
-            const opSel = row.querySelector('.select-operator');
-            if (cond.colType && State.operators[cond.colType]) {
-                opSel.innerHTML = '<option value="">— Operator —</option>';
-                State.operators[cond.colType].forEach(op => {
-                    const opt = document.createElement('option');
-                    opt.value = op.value;
-                    opt.textContent = op.label;
-                    if (op.value === cond.operator) opt.selected = true;
-                    opSel.appendChild(opt);
-                });
-                opSel.addEventListener('change', () => {
-                    State.conditions[i].operator = opSel.value || null;
-                    State.conditions[i].value    = null;
-                    // TODO: change opSel.nextElementSibling if the position of the el changes
-                    renderConditionValue(opSel.nextElementSibling, i);
-                    updateDslPreview();
-                });
-            } else {
-                opSel.innerHTML = '<option value="">—</option>';
-                opSel.disabled = true;
-            }
-
-            // Value input
-            renderConditionValue(row.querySelector('.condition-value-wrap'), i);
-
-            // Remove
-            row.querySelector('.btn-remove-row').addEventListener('click', () => {
-                State.conditions.splice(i, 1);
-                renderConditions();
-                updateDslPreview();
-            });
-
-            DOM.conditionList.appendChild(row);
         });
     }
 
-    function renderConditionValue(wrap, i) {
+    function renderConditionRow(cond, index, parentArray, container, isFirst) {
+        const row = Templates.conditionRow.cloneNode(true);
+        const rowEl = row.querySelector('.condition-row');
+
+        // Logic (AND/OR) — hidden for first item in container
+        const logicSel = row.querySelector('.select-logic');
+        if (isFirst) {
+            logicSel.classList.add('is-hidden');
+        } else {
+            logicSel.classList.remove('is-hidden');
+            logicSel.value = cond.logic || 'AND';
+            logicSel.addEventListener('change', () => {
+                cond.logic = logicSel.value;
+                updateDslPreview();
+            });
+        }
+
+        // Drop area for column
+        const dropArea = row.querySelector('.drop-area');
+        if (cond.source && cond.column) {
+            dropArea.innerHTML = '';
+            dropArea.classList.add('has-content');
+            const tag = makeDroppedTag(cond.source, cond.column, cond.label || cond.column, () => {
+                cond.source   = null;
+                cond.column   = null;
+                cond.colType  = null;
+                cond.operator = null;
+                cond.value    = null;
+                renderConditions();
+                updateDslPreview();
+            });
+            dropArea.appendChild(tag);
+        }
+
+        bindDropArea(dropArea, (data) => {
+            if (data.type !== 'column') { showToast('You must drop a column', 'error'); return; }
+            if (!State.from) { showToast('Please set the main table (FROM) first', 'error'); return; }
+            if (!isColumnAllowedForCondition(data.source)) {
+                showToast('This column is from a table not in FROM or JOINs and cannot be used in the WHERE condition.', 'error');
+                return;
+            }
+            cond.source   = data.source;
+            cond.column   = data.column;
+            cond.colType  = data.colType;
+            cond.label    = data.label;
+            cond.operator = null;
+            cond.value    = null;
+            renderConditions();
+            updateDslPreview();
+        });
+
+        // Operator select
+        const opSel = row.querySelector('.select-operator');
+        if (cond.colType && State.operators[cond.colType]) {
+            opSel.innerHTML = '<option value="">— Operator —</option>';
+            State.operators[cond.colType].forEach(op => {
+                const opt = document.createElement('option');
+                opt.value = op.value;
+                opt.textContent = op.label;
+                if (op.value === cond.operator) opt.selected = true;
+                opSel.appendChild(opt);
+            });
+            opSel.addEventListener('change', () => {
+                cond.operator = opSel.value || null;
+                cond.value    = null;
+                renderConditionValue(opSel.nextElementSibling, cond);
+                updateDslPreview();
+            });
+        } else {
+            opSel.innerHTML = '<option value="">—</option>';
+            opSel.disabled = true;
+        }
+
+        // Value input
+        renderConditionValue(row.querySelector('.condition-value-wrap'), cond);
+
+        // Remove
+        row.querySelector('.btn-remove-row').addEventListener('click', () => {
+            const idx = parentArray.indexOf(cond);
+            if (idx !== -1) parentArray.splice(idx, 1);
+            renderConditions();
+            updateDslPreview();
+        });
+
+        container.appendChild(row);
+    }
+
+    function renderConditionGroup(group, index, parentArray, container, isFirst) {
+        const frag = Templates.conditionGroup.cloneNode(true);
+        const groupEl = frag.querySelector('.condition-group');
+        groupEl.dataset.groupId = group.id;
+
+        // Logic selector
+        const logicSel = frag.querySelector('.condition-group-logic');
+        if (isFirst) {
+            logicSel.classList.add('is-hidden');
+        } else {
+            logicSel.classList.remove('is-hidden');
+            logicSel.value = group.logic || 'AND';
+            logicSel.addEventListener('change', () => {
+                group.logic = logicSel.value;
+                updateDslPreview();
+            });
+        }
+
+        // "Add Condition" button inside group
+        const addCondBtn = frag.querySelector('.btn-add-condition-in-group');
+        groupBtnMap.set(addCondBtn, group);
+        addCondBtn.addEventListener('click', () => {
+            if (!State.from) return;
+            group.conditions.push(makeNewCondition());
+            renderConditions();
+            updateDslPreview();
+        });
+
+        // Remove group button
+        frag.querySelector('.btn-remove-group').addEventListener('click', () => {
+            const idx = parentArray.indexOf(group);
+            if (idx !== -1) parentArray.splice(idx, 1);
+            renderConditions();
+            updateDslPreview();
+        });
+
+        // Render nested conditions
+        const listEl = frag.querySelector('.condition-group-list');
+        renderConditionItems(group.conditions, listEl);
+
+        container.appendChild(frag);
+    }
+
+    function renderConditionValue(wrap, cond) {
         wrap.innerHTML = '';
-        const cond = State.conditions[i];
         if (!cond.operator) return;
 
         const op      = cond.operator.toUpperCase();
@@ -720,13 +801,13 @@
             const div = document.createElement('div');
             div.className = 'input-between';
             const from = makeInput(inputType, cond.value?.from ?? '', v => {
-                if (!State.conditions[i].value) State.conditions[i].value = {};
-                State.conditions[i].value.from = v;
+                if (!cond.value) cond.value = {};
+                cond.value.from = v;
                 updateDslPreview();
             });
             const to = makeInput(inputType, cond.value?.to ?? '', v => {
-                if (!State.conditions[i].value) State.conditions[i].value = {};
-                State.conditions[i].value.to = v;
+                if (!cond.value) cond.value = {};
+                cond.value.to = v;
                 updateDslPreview();
             });
             const sep = document.createElement('span');
@@ -736,7 +817,7 @@
 
         } else if (op === 'IN') {
             const inp = makeInput('text', Array.isArray(cond.value) ? cond.value.join(', ') : '', v => {
-                State.conditions[i].value = v.split(',').map(s => s.trim()).filter(Boolean);
+                cond.value = v.split(',').map(s => s.trim()).filter(Boolean);
                 updateDslPreview();
             });
             inp.placeholder = 'Separate values with commas';
@@ -756,17 +837,17 @@
             });
             if (cond.value === undefined || cond.value === null) {
                 select.value = 'true';
-                State.conditions[i].value = 'true';
+                cond.value = 'true';
             }
             select.addEventListener('change', () => {
-                State.conditions[i].value = select.value;
+                cond.value = select.value;
                 updateDslPreview();
             });
             wrap.appendChild(select);
 
         } else {
             const inp = makeInput(inputType, cond.value ?? '', v => {
-                State.conditions[i].value = v;
+                cond.value = v;
                 updateDslPreview();
             });
             wrap.appendChild(inp);
@@ -1094,6 +1175,38 @@
     // =========================================================
     // DSL Builder
     // =========================================================
+
+    function isValidCondition(c) {
+        return c.source && c.column && c.operator &&
+            c.value !== null && c.value !== '' &&
+            !(c.operator === 'BETWEEN' && (!c.value?.from || !c.value?.to)) &&
+            !(c.operator === 'IN' && (!Array.isArray(c.value) || !c.value.length));
+    }
+
+    function serializeConditionItems(items) {
+        const result = [];
+        items.forEach((item, idx) => {
+            if (item.type === 'group') {
+                const inner = serializeConditionItems(item.conditions);
+                if (inner.length) {
+                    const obj = { group: inner };
+                    if (idx > 0) obj.logic = item.logic || 'AND';
+                    result.push(obj);
+                }
+            } else if (isValidCondition(item)) {
+                const obj = {
+                    source:   item.source,
+                    column:   item.column,
+                    operator: item.operator,
+                    value:    item.value,
+                };
+                if (idx > 0) obj.logic = item.logic || 'AND';
+                result.push(obj);
+            }
+        });
+        return result;
+    }
+
     function buildDsl() {
         if (!State.from) return null;
 
@@ -1123,20 +1236,9 @@
         }
 
         if (State.conditions.length) {
-            const validConds = State.conditions.filter(c =>
-                c.source && c.column && c.operator &&
-                c.value !== null && c.value !== '' &&
-                !(c.operator === 'BETWEEN' && (!c.value?.from || !c.value?.to)) &&
-                !(c.operator === 'IN' && (!Array.isArray(c.value) || !c.value.length))
-            );
-            if (validConds.length) {
-                dsl.conditions = validConds.map((c, idx) => ({
-                    ...(idx > 0 ? { logic: c.logic } : {}),
-                    source:   c.source,
-                    column:   c.column,
-                    operator: c.operator,
-                    value:    c.value,
-                }));
+            const serialized = serializeConditionItems(State.conditions);
+            if (serialized.length) {
+                dsl.conditions = serialized;
             }
         }
 
@@ -1178,6 +1280,30 @@
         DOM.dslPreview.textContent = dsl ? JSON.stringify({ query: dsl }, null, 2) : '';
     }
 
+    function parseDslConditions(items) {
+        return items.map(item => {
+            if (item.group) {
+                return {
+                    type: 'group',
+                    id: ++State.groupIdSeq,
+                    logic: item.logic || 'AND',
+                    conditions: parseDslConditions(item.group),
+                };
+            }
+            return {
+                type: 'condition',
+                id: ++State.condIdSeq,
+                source:   item.source || null,
+                column:   item.column || null,
+                colType:  getColumnType(item.source, item.column),
+                label:    getColumnLabel(item.source, item.column),
+                operator: item.operator || null,
+                value:    item.value ?? null,
+                logic:    item.logic || 'AND',
+            };
+        });
+    }
+
     function applyDslToState(dsl) {
         State.from = dsl.from
             ? { source: dsl.from, label: getSourceLabel(dsl.from) }
@@ -1202,16 +1328,7 @@
             },
         }));
 
-        State.conditions = (dsl.conditions || []).map((cond, index) => ({
-            id: index + 1,
-            source: cond.source || null,
-            column: cond.column || null,
-            colType: getColumnType(cond.source, cond.column),
-            label: getColumnLabel(cond.source, cond.column),
-            operator: cond.operator || null,
-            value: cond.value ?? null,
-            logic: cond.logic || 'AND',
-        }));
+        State.conditions = parseDslConditions(dsl.conditions || []);
 
         State.groupBy = (dsl.group_by || []).map(item => ({
             source: item.source,
@@ -1556,6 +1673,7 @@
         DOM.btnExport.disabled      = !hasFrom || !hasQueryId;
         DOM.btnAddJoin.disabled     = !hasFrom;
         DOM.btnAddCondition.disabled = !hasFrom;
+        DOM.btnAddGroup.disabled     = !hasFrom;
 
         const activeQuery = hasQueryId
             ? State.savedQueries.find(q => String(q.id) === String(State.activeSavedQueryId))
@@ -2288,7 +2406,7 @@
     function resetBuilderState() {
         Object.assign(State, {
             from: null, select: [], joins: [], conditions: [], groupBy: [], having: [], orderBy: null,
-            joinIdSeq: 0, condIdSeq: 0,
+            joinIdSeq: 0, condIdSeq: 0, groupIdSeq: 0,
         });
         renderFromTag();
         renderSelectTags();

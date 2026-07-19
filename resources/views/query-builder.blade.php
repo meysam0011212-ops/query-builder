@@ -184,6 +184,10 @@
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                         Add Condition
                     </button>
+                    <button id="btn-add-group" class="btn-add-zone" disabled>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+                        Add Group
+                    </button>
                 </div>
                 <div id="condition-list"></div>
             </section>
@@ -417,6 +421,27 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>
+    </div>
+</template>
+
+<template id="tpl-condition-group">
+    <div class="condition-group" data-group-id="">
+        <div class="condition-group-header">
+            <select class="select-logic condition-group-logic is-hidden">
+                <option value="AND">AND</option>
+                <option value="OR">OR</option>
+            </select>
+            <span class="condition-group-label">(</span>
+            <button class="btn-add-condition-in-group btn-add-zone">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Add Condition
+            </button>
+            <button class="btn-remove-row btn-remove-group" aria-label="Remove group">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <div class="condition-group-list"></div>
+        <span class="condition-group-label condition-group-label-close">)</span>
     </div>
 </template>
 

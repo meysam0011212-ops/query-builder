@@ -543,7 +543,7 @@
             const rightSel = row.querySelector('.select-join-right-col');
 
             populateColSelect(leftSel,  getAllAvailableColumns(i), join.on.leftSource,  join.on.leftCol);
-            populateColSelect(rightSel, join.source ? getSourceColumns(join.source) : [], join.on.rightSource, join.on.rightCol);
+            populateColSelect(rightSel, join.source ? [getSourceColumnsGrouped(join.source)] : [], join.on.rightSource, join.on.rightCol);
 
             leftSel.addEventListener('change', () => {
                 const [src, col] = (leftSel.value || '').split('::');
@@ -573,31 +573,54 @@
     }
 
     function getAllAvailableColumns(upToJoinIndex) {
-        const cols = [];
-        if (State.from) cols.push(...getSourceColumns(State.from.source));
+        const groups = [];
+        if (State.from) groups.push(getSourceColumnsGrouped(State.from.source));
         State.joins.slice(0, upToJoinIndex).forEach(j => {
-            if (j.source) cols.push(...getSourceColumns(j.source));
+            if (j.source) groups.push(getSourceColumnsGrouped(j.source));
         });
-        return cols;
+        return groups;
     }
 
-    function getSourceColumns(sourceName) {
+    function getSourceColumnsGrouped(sourceName) {
         const src = State.sources.find(s => s.name === sourceName);
-        if (!src) return [];
-        return src.columns.map(c => ({
-            source: sourceName, column: c.name, label: c.label, colType: c.type
-        }));
+        if (!src) return null;
+        return {
+            source:  sourceName,
+            label:   src.label || sourceName,
+            columns: src.columns.map(c => ({
+                source: sourceName, column: c.name, label: c.label, colType: c.type
+            })),
+        };
     }
 
-    function populateColSelect(sel, cols, selSource, selCol) {
+    function populateColSelect(sel, groups, selSource, selCol) {
         sel.innerHTML = '<option value="">— Select column —</option>';
-        cols.forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = `${c.source}::${c.column}`;
-            opt.textContent = `${c.label}`;
-            if (c.source === selSource && c.column === selCol) opt.selected = true;
-            sel.appendChild(opt);
-        });
+
+        const nonEmpty = groups.filter(g => g && g.columns.length);
+        if (nonEmpty.length === 0) return;
+
+        if (nonEmpty.length === 1) {
+            nonEmpty[0].columns.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = `${c.source}::${c.column}`;
+                opt.textContent = c.label;
+                if (c.source === selSource && c.column === selCol) opt.selected = true;
+                sel.appendChild(opt);
+            });
+        } else {
+            nonEmpty.forEach(group => {
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = group.label;
+                group.columns.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = `${c.source}::${c.column}`;
+                    opt.textContent = c.label;
+                    if (c.source === selSource && c.column === selCol) opt.selected = true;
+                    optgroup.appendChild(opt);
+                });
+                sel.appendChild(optgroup);
+            });
+        }
     }
 
     // =========================================================

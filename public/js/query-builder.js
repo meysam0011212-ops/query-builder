@@ -713,7 +713,7 @@
 
         const op      = cond.operator.toUpperCase();
         const colType = cond.colType;
-        const inputType = colType === 'date' ? 'date' : colType === 'number' ? 'number' : 'text';
+        const inputType = colType === 'date' ? 'date' : colType === 'datetime' ? 'datetime-local' : colType === 'number' ? 'number' : 'text';
         const isBoolean = colType === 'boolean';
 
         if (op === 'BETWEEN') {

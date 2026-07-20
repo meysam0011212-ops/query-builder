@@ -39,9 +39,4 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->renderable(function (TooManyRequestsHttpException $e) {
             return response()->json(['message' => 'Too many requests. Please try again later.'], 429);
         });
-
-        $exceptions->renderable(function (\Throwable $e) {
-            report($e);
-            return response()->json(['message' => 'Internal server error'], 500);
-        });
     })->create();

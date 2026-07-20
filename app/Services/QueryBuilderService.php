@@ -16,6 +16,7 @@ class QueryBuilderService
 {
     private array $config;
     private string $query;
+    private array $tableAliases = [];
 
     public function __construct()
     {
@@ -318,7 +319,9 @@ class QueryBuilderService
     {
         $bindings = [];
 
-        $from = $this->quoteIdentifier($dsl['from']);
+        $this->buildTableAliases($dsl);
+
+        $from = $this->quoteIdentifier($this->getAlias($dsl['from']));
         [$joinSql, $joinBindings] = $this->buildJoins($dsl['joins'] ?? []);
         [$whereSql, $whereBindings] = $this->buildWhere($dsl['conditions'] ?? []);
 
@@ -349,11 +352,13 @@ class QueryBuilderService
     {
         $bindings = [];
 
+        $this->buildTableAliases($dsl);
+
         // SELECT
         $selectParts = $this->buildSelect($dsl);
 
         // FROM
-        $from = $this->quoteIdentifier($dsl['from']);
+        $from = $this->quoteIdentifier($this->getAlias($dsl['from']));
 
         // JOINs
         [$joinSql, $joinBindings] = $this->buildJoins($dsl['joins'] ?? []);
@@ -591,7 +596,7 @@ class QueryBuilderService
             $source    = $item['source'] ?? '';
             $column    = $item['column'] ?? '';
             $aggregate = strtoupper($item['aggregate'] ?? '');
-            $col       = $this->quoteIdentifier($source) . '.' . $this->quoteIdentifier($column);
+            $col       = $this->quoteIdentifier($this->getAlias($source)) . '.' . $this->quoteIdentifier($column);
             $alias     = $item['alias'] ?? null;
 
             if ($aggregate && in_array($aggregate, self::ALLOWED_AGGREGATES, true)) {
@@ -625,13 +630,21 @@ class QueryBuilderService
         $parts    = [];
         $bindings = [];
 
-        foreach ($joins as $join) {
+        foreach ($joins as $i => $join) {
             $type      = strtoupper($join['type']);
-            $table     = $this->quoteIdentifier($join['source']);
-            $leftCol   = $this->quoteIdentifier($join['on']['left_source'])  . '.' . $this->quoteIdentifier($join['on']['left_column']);
-            $rightCol  = $this->quoteIdentifier($join['on']['right_source']) . '.' . $this->quoteIdentifier($join['on']['right_column']);
+            $realTable = $this->quoteIdentifier($join['source']);
+            $alias     = $this->getJoinAlias($join['source'], $i, $joins);
 
-            $parts[] = "{$type} {$table} ON {$leftCol} = {$rightCol}";
+            if ($alias !== $join['source']) {
+                $tableSql = "{$realTable} AS " . $this->quoteIdentifier($alias);
+            } else {
+                $tableSql = $realTable;
+            }
+
+            $leftCol   = $this->quoteIdentifier($this->getAlias($join['on']['left_source']))  . '.' . $this->quoteIdentifier($join['on']['left_column']);
+            $rightCol  = $this->quoteIdentifier($alias) . '.' . $this->quoteIdentifier($join['on']['right_column']);
+
+            $parts[] = "{$type} {$tableSql} ON {$leftCol} = {$rightCol}";
         }
 
         return [implode(' ', $parts), $bindings];
@@ -661,7 +674,7 @@ class QueryBuilderService
                     $bindings   = array_merge($bindings, $groupBindings);
                 }
             } else {
-                $col      = $this->quoteIdentifier($item['source']) . '.' . $this->quoteIdentifier($item['column']);
+                $col      = $this->quoteIdentifier($this->getAlias($item['source'])) . '.' . $this->quoteIdentifier($item['column']);
                 $operator = strtoupper($item['operator']);
                 $value    = $item['value'];
                 $logic    = ($index === 0) ? '' : strtoupper($item['logic'] ?? 'AND');
@@ -731,7 +744,7 @@ class QueryBuilderService
         }
 
         $aggregate = strtoupper($orderBy['aggregate'] ?? '');
-        $col       = $this->quoteIdentifier($orderBy['source']) . '.' . $this->quoteIdentifier($orderBy['column']);
+        $col       = $this->quoteIdentifier($this->getAlias($orderBy['source'])) . '.' . $this->quoteIdentifier($orderBy['column']);
         $direction = strtoupper($orderBy['direction'] ?? 'ASC');
 
         if ($aggregate && in_array($aggregate, self::ALLOWED_AGGREGATES, true)) {
@@ -755,7 +768,7 @@ class QueryBuilderService
 
         $parts = [];
         foreach ($groupBy as $item) {
-            $parts[] = $this->quoteIdentifier($item['source']) . '.' . $this->quoteIdentifier($item['column']);
+            $parts[] = $this->quoteIdentifier($this->getAlias($item['source'])) . '.' . $this->quoteIdentifier($item['column']);
         }
 
         return implode(', ', $parts);
@@ -777,10 +790,10 @@ class QueryBuilderService
             if ($column === '*') {
                 $expr = "{$aggregate}(*)";
             } elseif ($aggregate === 'COUNT DISTINCT') {
-                $col = $this->quoteIdentifier($cond['source']) . '.' . $this->quoteIdentifier($column);
+                $col = $this->quoteIdentifier($this->getAlias($cond['source'])) . '.' . $this->quoteIdentifier($column);
                 $expr = "COUNT(DISTINCT {$col})";
             } else {
-                $col = $this->quoteIdentifier($cond['source']) . '.' . $this->quoteIdentifier($column);
+                $col = $this->quoteIdentifier($this->getAlias($cond['source'])) . '.' . $this->quoteIdentifier($column);
                 $expr = "{$aggregate}({$col})";
             }
 
@@ -794,6 +807,76 @@ class QueryBuilderService
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    private function buildTableAliases(array $dsl): void
+    {
+        $this->tableAliases = [];
+
+        $sources = [$dsl['from']];
+        foreach ($dsl['joins'] ?? [] as $join) {
+            $sources[] = $join['source'];
+        }
+
+        $counts = array_count_values($sources);
+        $seen   = [];
+
+        foreach ($sources as $source) {
+            $seen[$source] = ($seen[$source] ?? 0) + 1;
+            if ($counts[$source] > 1) {
+                $this->tableAliases[$source][] = [
+                    'occurrence' => $seen[$source],
+                    'alias'      => $seen[$source] === 1 ? $source : $source . '_j' . ($seen[$source] - 1),
+                ];
+            }
+        }
+    }
+
+    private function getAlias(string $source): string
+    {
+        if (!isset($this->tableAliases[$source])) {
+            return $source;
+        }
+
+        $entries = $this->tableAliases[$source];
+
+        if (count($entries) === 1) {
+            return $entries[0]['alias'];
+        }
+
+        foreach ($entries as $entry) {
+            if ($entry['occurrence'] === 1) {
+                return $entry['alias'];
+            }
+        }
+
+        return $source;
+    }
+
+    private function getJoinAlias(string $source, int $joinIndex, array $joins): string
+    {
+        if (!isset($this->tableAliases[$source])) {
+            return $source;
+        }
+
+        $entries = $this->tableAliases[$source];
+        if (count($entries) <= 1) {
+            return $source;
+        }
+
+        $joinCount = count(array_filter(
+            array_map(fn($j) => $j['source'], array_slice($joins, 0, $joinIndex + 1)),
+            fn($s) => $s === $source
+        ));
+        $occurrence = 1 + $joinCount;
+
+        foreach ($entries as $entry) {
+            if ($entry['occurrence'] === $occurrence) {
+                return $entry['alias'];
+            }
+        }
+
+        return $source;
+    }
 
     private function normalizeAliasSegment(string $value): string
     {

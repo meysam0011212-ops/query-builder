@@ -2,48 +2,6 @@
 
 use App\Models\Query;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Database\Schema\Blueprint;
-
-beforeEach(function () {
-    config([
-        'database.default' => 'sqlite',
-        'database.connections.sqlite.driver' => 'sqlite',
-        'database.connections.sqlite.database' => ':memory:',
-    ]);
-
-    DB::purge('sqlite');
-    DB::setDefaultConnection('sqlite');
-
-    Schema::create('users', function (Blueprint $table) {
-        $table->id();
-        $table->string('name');
-        $table->string('email')->unique();
-        $table->timestamp('email_verified_at')->nullable();
-        $table->string('password');
-        $table->rememberToken();
-        $table->timestamps();
-    });
-
-    Schema::create('queries', function (Blueprint $table) {
-        $table->id();
-        $table->unsignedBigInteger('user_id')->index();
-        $table->string('title');
-        $table->json('sources')->nullable();
-        $table->json('metadata')->nullable();
-        $table->json('query')->nullable();
-        $table->timestamps();
-    });
-});
-
-afterEach(function () {
-    DB::purge('sqlite');
-
-    if (!empty($this->sqlitePath) && file_exists($this->sqlitePath)) {
-        unlink($this->sqlitePath);
-    }
-});
 
 it('saves a query for the authenticated user', function () {
     $user = User::factory()->create();
@@ -63,7 +21,7 @@ it('saves a query for the authenticated user', function () {
         ->postJson('/api/query-builder/save', $payload);
 
     $response->assertOk()
-        ->assertJsonPath('message', 'کوئری با موفقیت ذخیره شد')
+        ->assertJsonPath('message', 'Query saved successfully')
         ->assertJsonPath('data.query.from', 'players');
 
     $this->assertDatabaseCount('queries', 1);

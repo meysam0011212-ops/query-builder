@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::connection('mysql')->create('export_test_data', function (Blueprint $table) {
+        Schema::connection(config('database.default'))->create('export_test_data', function (Blueprint $table) {
             $table->bigIncrements('id');
 
             $table->string('name');
@@ -29,6 +29,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection('mysql')->dropIfExists('export_test_data');
+        Schema::connection(config('database.default'))->dropIfExists('export_test_data');
     }
 };

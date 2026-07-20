@@ -836,6 +836,7 @@
         const colType = cond.colType;
         const inputType = colType === 'date' ? 'date' : colType === 'datetime' ? 'datetime-local' : colType === 'number' ? 'number' : 'text';
         const isBoolean = colType === 'boolean';
+        const isSuggestable = !isBoolean && op !== 'BETWEEN' && cond.source && cond.column && (colType === 'string' || colType === 'number');
 
         if (op === 'BETWEEN') {
             const div = document.createElement('div');
@@ -856,12 +857,18 @@
             wrap.appendChild(div);
 
         } else if (op === 'IN') {
-            const inp = makeInput('text', Array.isArray(cond.value) ? cond.value.join(', ') : '', v => {
+            const currentVal = Array.isArray(cond.value) ? cond.value.join(', ') : '';
+            const inp = makeInput('text', currentVal, v => {
                 cond.value = v.split(',').map(s => s.trim()).filter(Boolean);
                 updateDslPreview();
             });
             inp.placeholder = 'Separate values with commas';
             inp.style.minWidth = '200px';
+
+            if (isSuggestable) {
+                attachSuggestions(inp, wrap, cond, true);
+            }
+
             wrap.appendChild(inp);
 
         } else if (isBoolean) {
@@ -890,8 +897,243 @@
                 cond.value = v;
                 updateDslPreview();
             });
+
+            if (isSuggestable) {
+                attachSuggestions(inp, wrap, cond, false);
+            }
+
             wrap.appendChild(inp);
         }
+    }
+
+    function attachSuggestions(input, wrap, cond, isInMode) {
+        let dropdown = null;
+        let debounceTimer = null;
+        let abortController = null;
+        let activeIndex = -1;
+        let currentPage = 1;
+        let totalPages = 1;
+        let searchTerm = '';
+        const perPage = 50;
+
+        function createDropdown() {
+            closeDropdown();
+            dropdown = document.createElement('div');
+            dropdown.className = 'suggestion-dropdown';
+            dropdown.innerHTML = '<div class="suggestion-loading">Loading...</div>';
+            wrap.appendChild(dropdown);
+
+            document.addEventListener('mousedown', onOutsideClick);
+        }
+
+        function closeDropdown() {
+            if (dropdown) {
+                dropdown.remove();
+                dropdown = null;
+            }
+            document.removeEventListener('mousedown', onOutsideClick);
+            activeIndex = -1;
+        }
+
+        function onOutsideClick(e) {
+            if (dropdown && !wrap.contains(e.target)) {
+                closeDropdown();
+            }
+        }
+
+        async function fetchValues(search, page) {
+            if (abortController) abortController.abort();
+            abortController = new AbortController();
+
+            const body = {
+                source: cond.source,
+                column: cond.column,
+                page: page,
+                limit: perPage,
+            };
+            if (search) body.search = search;
+
+            const otherConditions = collectOtherConditions(cond);
+            if (otherConditions.length) body.filters = otherConditions;
+
+            try {
+                const res = await fetch('/api/query-builder/suggested-values', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify(body),
+                    signal: abortController.signal,
+                });
+
+                if (!res.ok) return;
+                const data = await res.json();
+                currentPage = data.pagination.current_page;
+                totalPages = data.pagination.total_pages;
+                renderDropdownItems(data.values);
+            } catch (e) {
+                if (e.name !== 'AbortError' && dropdown) {
+                    dropdown.innerHTML = '<div class="suggestion-empty">Failed to load</div>';
+                }
+            }
+        }
+
+        function renderDropdownItems(values) {
+            if (!dropdown) return;
+            dropdown.innerHTML = '';
+
+            if (!values.length) {
+                dropdown.innerHTML = '<div class="suggestion-empty">No values found</div>';
+                return;
+            }
+
+            const list = document.createElement('ul');
+            list.className = 'suggestion-list';
+            activeIndex = -1;
+
+            values.forEach((item, i) => {
+                const li = document.createElement('li');
+                li.className = 'suggestion-item';
+                li.textContent = item.label;
+                li.dataset.value = item.value;
+                li.addEventListener('mousedown', e => {
+                    e.preventDefault();
+                    selectValue(item.value);
+                });
+                li.addEventListener('mouseenter', () => {
+                    setActive(i);
+                });
+                list.appendChild(li);
+            });
+
+            dropdown.appendChild(list);
+
+            if (totalPages > 1) {
+                const footer = document.createElement('div');
+                footer.className = 'suggestion-footer';
+
+                const prevBtn = document.createElement('button');
+                prevBtn.type = 'button';
+                prevBtn.textContent = '← Prev';
+                prevBtn.disabled = currentPage <= 1;
+                prevBtn.addEventListener('mousedown', e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (currentPage > 1) {
+                        currentPage--;
+                        fetchValues(searchTerm, currentPage);
+                    }
+                });
+
+                const pageInfo = document.createElement('span');
+                pageInfo.textContent = `${currentPage} / ${totalPages}`;
+
+                const nextBtn = document.createElement('button');
+                nextBtn.type = 'button';
+                nextBtn.textContent = 'Next →';
+                nextBtn.disabled = currentPage >= totalPages;
+                nextBtn.addEventListener('mousedown', e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (currentPage < totalPages) {
+                        currentPage++;
+                        fetchValues(searchTerm, currentPage);
+                    }
+                });
+
+                footer.append(prevBtn, pageInfo, nextBtn);
+                dropdown.appendChild(footer);
+            }
+        }
+
+        function setActive(index) {
+            if (!dropdown) return;
+            const items = dropdown.querySelectorAll('.suggestion-item');
+            items.forEach(el => el.classList.remove('is-active'));
+            activeIndex = index;
+            if (items[activeIndex]) {
+                items[activeIndex].classList.add('is-active');
+                items[activeIndex].scrollIntoView({ block: 'nearest' });
+            }
+        }
+
+        function selectValue(value) {
+            if (isInMode) {
+                const current = Array.isArray(cond.value) ? [...cond.value] : [];
+                if (!current.includes(value)) {
+                    current.push(value);
+                }
+                cond.value = current;
+                input.value = current.join(', ');
+            } else {
+                cond.value = value;
+                input.value = value;
+            }
+            updateDslPreview();
+            closeDropdown();
+        }
+
+        function onKeydown(e) {
+            if (!dropdown) return;
+            const items = dropdown.querySelectorAll('.suggestion-item');
+            const count = items.length;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setActive(count ? (activeIndex + 1) % count : 0);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setActive(count ? (activeIndex - 1 + count) % count : count - 1);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (activeIndex >= 0 && items[activeIndex]) {
+                    selectValue(items[activeIndex].dataset.value);
+                }
+            } else if (e.key === 'Escape') {
+                closeDropdown();
+            }
+        }
+
+        input.addEventListener('focus', () => {
+            searchTerm = '';
+            currentPage = 1;
+            createDropdown();
+            fetchValues('', 1);
+        });
+
+        input.addEventListener('input', () => {
+            searchTerm = input.value.trim();
+            currentPage = 1;
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                if (dropdown) fetchValues(searchTerm, 1);
+            }, 300);
+        });
+
+        input.addEventListener('keydown', onKeydown);
+    }
+
+    function collectOtherConditions(targetCond) {
+        const filters = [];
+        function walk(items) {
+            for (const item of items) {
+                if (item.type === 'group') {
+                    walk(item.conditions);
+                } else if (item !== targetCond && item.source && item.column && item.operator && item.value != null && item.value !== '') {
+                    filters.push({
+                        source:   item.source,
+                        column:   item.column,
+                        operator: item.operator,
+                        value:    item.value,
+                    });
+                }
+            }
+        }
+        walk(State.conditions);
+        return filters;
     }
 
     function makeInput(type, value, onChange) {

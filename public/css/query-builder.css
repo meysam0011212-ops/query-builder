@@ -1298,6 +1298,94 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 /* ============================================================
+   Suggestion Dropdown
+   ============================================================ */
+.condition-value-wrap {
+    position: relative;
+}
+
+.suggestion-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 100;
+    min-width: 240px;
+    max-width: 360px;
+    max-height: 260px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.suggestion-list {
+    flex: 1;
+    overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.suggestion-item {
+    padding: 6px 12px;
+    font-size: .78rem;
+    color: var(--text-primary);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background .1s;
+}
+
+.suggestion-item:hover,
+.suggestion-item.is-active {
+    background: var(--bg-hover);
+}
+
+.suggestion-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-surface);
+    font-size: .7rem;
+    color: var(--text-secondary);
+}
+
+.suggestion-footer button {
+    background: none;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-size: .7rem;
+    padding: 2px 8px;
+    cursor: pointer;
+    transition: color .15s, border-color .15s;
+}
+
+.suggestion-footer button:hover:not(:disabled) {
+    color: var(--text-primary);
+    border-color: var(--text-muted);
+}
+
+.suggestion-footer button:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+.suggestion-loading,
+.suggestion-empty {
+    padding: 12px;
+    text-align: center;
+    font-size: .75rem;
+    color: var(--text-muted);
+}
+
+/* ============================================================
    Toast
    ============================================================ */
 .toast {

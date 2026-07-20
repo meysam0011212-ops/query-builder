@@ -81,6 +81,71 @@ class QueryBuilderService
         return $this->config['max_result_rows'] ?? 100;
     }
 
+    public function columnValues(string $source, string $column, ?string $search = null, int $limit = 50, int $page = 1, array $filters = []): array
+    {
+        $this->assertAllowedSource($source);
+        $this->assertAllowedColumn($source, $column);
+
+        $table = $this->quoteIdentifier($source);
+        $col   = $this->quoteIdentifier($column);
+
+        $bindings = [];
+        $where = "{$col} IS NOT NULL";
+
+        if ($search !== null && $search !== '') {
+            $where .= " AND {$col} LIKE ?";
+            $bindings[] = '%' . $search . '%';
+        }
+
+        foreach ($filters as $filter) {
+            $filterSource = $filter['source'] ?? null;
+            $filterColumn = $filter['column'] ?? null;
+            $filterOp     = $filter['operator'] ?? null;
+            $filterValue  = $filter['value'] ?? null;
+
+            if (!$filterSource || !$filterColumn || !$filterOp || $filterValue === null || $filterValue === '') {
+                continue;
+            }
+
+            if (!array_key_exists($filterSource, $this->config['sources'])) {
+                continue;
+            }
+            if (!array_key_exists($filterColumn, $this->config['sources'][$filterSource]['columns'])) {
+                continue;
+            }
+
+            $filterCol = $this->quoteIdentifier($filterSource) . '.' . $this->quoteIdentifier($filterColumn);
+            [$condSql, $condBindings] = $this->buildCondition($filterCol, strtoupper($filterOp), $filterValue);
+            $where .= " AND {$condSql}";
+            $bindings = array_merge($bindings, $condBindings);
+        }
+
+        $countSql = "SELECT COUNT(DISTINCT {$col}) AS total FROM {$table} WHERE {$where}";
+        $countRow = DB::connection('mysql2')->selectOne($countSql, $bindings);
+        $total = (int) ($countRow->total ?? 0);
+
+        $offset = max(0, ($page - 1) * $limit);
+        $sql = "SELECT DISTINCT {$col} AS `value` FROM {$table} WHERE {$where} ORDER BY {$col} ASC LIMIT {$limit} OFFSET {$offset}";
+        $rows = DB::connection('mysql2')->select($sql, $bindings);
+
+        $values = array_map(fn ($row) => [
+            'value' => $row->value,
+            'label' => $row->value,
+        ], $rows);
+
+        $totalPages = max(1, (int) ceil($total / $limit));
+
+        return [
+            'values' => $values,
+            'pagination' => [
+                'current_page' => $page,
+                'total_pages'  => $totalPages,
+                'total_items'  => $total,
+                'per_page'     => $limit,
+            ],
+        ];
+    }
+
     public function save(array $dsl, int $userId, ?int $queryId = null): Query
     {
         $this->validate($dsl['query']);

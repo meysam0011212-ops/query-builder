@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\QueryRequest;
 use App\Http\Requests\SaveQueryRequest;
+use App\Http\Requests\SuggestedValuesRequest;
 use App\Services\QueryBuilderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -81,6 +82,20 @@ class QueryBuilderController extends Controller
             'sources'  => $this->service->getAvailableSources(),
             'metadata' => $this->service->getMetadata(),
         ]);
+    }
+
+    public function suggestedValues(SuggestedValuesRequest $request): JsonResponse
+    {
+        $result = $this->service->columnValues(
+            $request->input('source'),
+            $request->input('column'),
+            $request->input('search'),
+            $request->integer('limit', 50),
+            $request->integer('page', 1),
+            $request->input('filters', []),
+        );
+
+        return response()->json($result);
     }
 
     public function execute(QueryRequest $request): JsonResponse

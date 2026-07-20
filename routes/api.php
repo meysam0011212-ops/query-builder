@@ -32,6 +32,9 @@ Route::middleware(['auth:sanctum'])->prefix('query-builder')->name('query-builde
     Route::post('execute', [QueryBuilderController::class, 'execute'])
         ->name('execute');
 
+    Route::post('suggested-values', [QueryBuilderController::class, 'suggestedValues'])
+        ->name('suggested-values');
+
     Route::post('export', [QueryBuilderController::class, 'export'])
         ->name('export');
 

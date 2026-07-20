@@ -76,6 +76,9 @@
         resultsCount:     $('results-count'),
         toast:            $('toast'),
         resultsPagination: $('results-pagination'),
+        rawSqlWrap:        $('raw-sql-wrap'),
+        rawSqlCode:        $('raw-sql-code'),
+        btnCopyRawSql:     $('btn-copy-raw-sql'),
         reportsTbody:     $('reports-tbody'),
         requestLoadingOverlay: $('request-loading-overlay'),
         requestLoadingText: $('request-loading-text'),
@@ -1608,8 +1611,10 @@
             State.results.page = res.page || State.results.page;
             State.results.perPage = res.per_page || State.results.perPage;
             State.results.lastPage = res.last_page || 1;
+            State.results.rawSql = res.raw_sql || '';
 
             renderResults(State.results.rows, State.results.total);
+            renderRawSql(State.results.rawSql);
             renderResultsPagination();
         } catch (e) {
             showToast(e.message || 'Error running query', 'error');
@@ -1697,6 +1702,53 @@
         nav.appendChild(createButton('Next »', Math.min(State.results.lastPage, State.results.page + 1), State.results.page >= State.results.lastPage));
 
         DOM.resultsPagination.appendChild(nav);
+    }
+
+    function renderRawSql(sql) {
+        if (!DOM.rawSqlWrap) return;
+        DOM.rawSqlCode.textContent = sql || '';
+        DOM.rawSqlWrap.open = false;
+    }
+
+    if (DOM.btnCopyRawSql) {
+        DOM.btnCopyRawSql.addEventListener('click', () => {
+            const text = DOM.rawSqlCode.textContent;
+            if (!text) return;
+
+            const showDone = () => {
+                DOM.btnCopyRawSql.innerHTML =
+                    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Copied';
+                setTimeout(() => {
+                    DOM.btnCopyRawSql.innerHTML =
+                        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> Copy';
+                }, 2000);
+            };
+
+            if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(text).then(showDone).catch(() => fallbackCopyRawSql(text, showDone));
+                return;
+            }
+
+            fallbackCopyRawSql(text, showDone);
+        });
+    }
+
+    function fallbackCopyRawSql(text, onDone) {
+        const tmp = document.createElement('textarea');
+        tmp.value = text;
+        tmp.setAttribute('readonly', '');
+        tmp.style.position = 'fixed';
+        tmp.style.left = '-9999px';
+        document.body.appendChild(tmp);
+        tmp.select();
+        try {
+            document.execCommand('copy');
+            onDone();
+        } catch (e) {
+            showToast('Failed to copy SQL', 'error');
+        } finally {
+            tmp.remove();
+        }
     }
 
     // =========================================================

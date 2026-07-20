@@ -258,8 +258,9 @@ class QueryBuilderService
 //        $total = $this->countResults($dsl);
 
         return [
-            'rows'  => $rows,
-            'total' => $this->countResults($dsl),
+            'rows'    => $rows,
+            'total'   => $this->countResults($dsl),
+            'raw_sql' => $this->interpolateBindings($sql, $bindings),
         ];
     }
 
@@ -897,6 +898,34 @@ class QueryBuilderService
         }
 
         return $alias;
+    }
+
+    public function buildRawSql(array $dsl, ?int $limit = null, ?int $offset = null): string
+    {
+        $this->validate($dsl);
+
+        [$sql, $bindings] = $this->buildSql($dsl, $limit, $offset);
+
+        return $this->interpolateBindings($sql, $bindings);
+    }
+
+    private function interpolateBindings(string $sql, array $bindings): string
+    {
+        $i = 0;
+        return preg_replace_callback('/\?/', function () use (&$i, $bindings) {
+            if (!array_key_exists($i, $bindings)) {
+                return '?';
+            }
+            $value = $bindings[$i];
+            $i++;
+            if ($value === null) {
+                return 'NULL';
+            }
+            if (is_int($value) || is_float($value)) {
+                return (string) $value;
+            }
+            return "'" . addslashes((string) $value) . "'";
+        }, $sql);
     }
 
     private function quoteIdentifier(string $name): string

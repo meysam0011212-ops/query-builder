@@ -97,6 +97,7 @@ class QueryBuilderController extends Controller
             'page'      => $page,
             'per_page'  => $perPage,
             'last_page' => $lastPage,
+            'raw_sql'   => $result['raw_sql'],
         ]);
     }
 

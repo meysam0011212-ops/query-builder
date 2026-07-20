@@ -253,6 +253,22 @@
                 <div id="results-pagination"></div>
                 <button id="btn-close-results" class="btn btn-ghost btn-sm">Close</button>
             </div>
+            <details id="raw-sql-wrap">
+                <summary>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                    Raw SQL
+                </summary>
+                <div class="raw-sql-body">
+                    <pre id="raw-sql-code"></pre>
+                    <button type="button" id="btn-copy-raw-sql" class="btn btn-ghost btn-sm raw-sql-copy-btn" title="Copy to clipboard">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="11" height="11" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        Copy
+                    </button>
+                </div>
+            </details>
             <div id="results-table-wrap">
                 <table id="results-table">
                     <thead id="results-thead"></thead>

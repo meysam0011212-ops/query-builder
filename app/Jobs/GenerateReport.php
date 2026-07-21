@@ -23,6 +23,8 @@ class GenerateReport implements ShouldQueue
     private Report $report;
     private QueryBuilderService $service;
 
+    public mixed $timeout;
+
     /**
      * Create a new job instance.
      */
@@ -30,6 +32,7 @@ class GenerateReport implements ShouldQueue
     {
         $this->report = $report;
         $this->service = app(QueryBuilderService::class);
+        $this->timeout = config('query_builder.job_timeout', 90);
     }
 
     /**

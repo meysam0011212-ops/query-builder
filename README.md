@@ -120,6 +120,7 @@ Define which database tables and views are accessible through the API. Each sour
 'max_conditions'               => 10,    // Max WHERE condition count per query
 'max_result_rows'              => 100,   // Default page size
 'limitation_time_for_export'   => 60,    // Seconds between same-query report generation
+'job_timeout'                  => 90,    // Timeout in seconds for async report generation jobs
 ```
 
 ### Join Types

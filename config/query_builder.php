@@ -292,10 +292,11 @@ return [
     | Join Constraints
     |--------------------------------------------------------------------------
     */
-    'max_joins'        => 7,
-    'max_conditions'   => 10,
-    'max_result_rows'   => 100,
-    'limitation_time_for_export'   => 60, // The user have to wait the time to export file the same query again
+    'max_joins'        => env('QB_MAX_JOINS', 7),
+    'max_conditions'   => env('QB_MAX_CONDITIONS', 10),
+    'max_result_rows'   => env('QB_MAX_RESULT_ROWS', 100),
+    'limitation_time_for_export'   => env('QB_LIMITATION_TIME_FOR_EXPORT', 60),
+    'job_timeout' => env('QB_JOB_TIMEOUT', 90),
 
     /*
     |--------------------------------------------------------------------------

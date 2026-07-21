@@ -264,7 +264,7 @@ class QueryBuilderService
             ->latest();
 
         if ($term === '') {
-            return $this->getSavedQueries($userId);
+            return $this->getSavedQueries();
         }
 
         return $query->get(['id', 'user_id', 'title', 'query', 'created_at', 'updated_at'])
@@ -286,7 +286,7 @@ class QueryBuilderService
      * @throws \InvalidArgumentException on invalid input
      * @return array{rows: array, total: int}
      */
-    public function execute(array $dsl, int $page = 1, int $perPage = null): array
+    public function execute(array $dsl, int $page = 1, ?int $perPage = null): array
     {
         $this->validate($dsl);
 

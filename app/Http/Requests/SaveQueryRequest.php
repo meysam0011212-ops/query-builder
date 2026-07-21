@@ -18,7 +18,7 @@ class SaveQueryRequest extends FormRequest
 
     public function prepareForValidation(): void
     {
-        if ($this->has('query_id') && $this->query_id === null) {
+        if ($this->has('query_id') ) {
             $this->request->remove('query_id');
         }
     }

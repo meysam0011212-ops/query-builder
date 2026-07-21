@@ -14,6 +14,20 @@ use Illuminate\Support\Carbon;
  * @property-read array $query
  * @property-read Carbon $created_at
  * @property-read Carbon $updated_at
+ * @property array<array-key, mixed>|null $sources
+ * @property array<array-key, mixed>|null $metadata
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Query newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Query newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Query query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Query whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Query whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Query whereMetadata($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Query whereQuery($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Query whereSources($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Query whereTitle($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Query whereUpdatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Query whereUserId($value)
+ * @mixin \Eloquent
  */
 class Query extends Model
 {

@@ -11,15 +11,6 @@ class ReportService
     {
     }
 
-    public function listByUser(string $id): Collection
-    {
-        return $this->report->query()
-            ->where('user_id', $id)
-            ->orderBy('id', 'desc')
-            ->get()
-        ;
-    }
-
     public function all(): Collection
     {
         return $this->report->query()

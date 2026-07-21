@@ -10,9 +10,11 @@ use App\Services\QueryBuilderService;
 use App\Services\ReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 class ReportController extends Controller
@@ -26,12 +28,12 @@ class ReportController extends Controller
         $this->limitation_time_for_export = config('app.limitation_time_for_export', 10);
     }
 
-    public function list(Request $request)
+    public function list(Request $request): AnonymousResourceCollection
     {
         return ReportResource::collection($this->reportService->all());
     }
 
-    public function download(string $id)
+    public function download(string $id): JsonResponse|BinaryFileResponse
     {
         $report = $this->reportService->show($id);
 
@@ -57,7 +59,7 @@ class ReportController extends Controller
         return response()->download($report->file_path);
     }
 
-    public function show(string $id)
+    public function show(string $id): ReportResource
     {
         return ReportResource::make($this->reportService->show($id));
     }
@@ -89,7 +91,7 @@ class ReportController extends Controller
             'data'    => [
                 'id'         => $report->id,
                 'query'      => $report->query,
-                'created_at' => $report->created_at?->toIso8601String(),
+                'created_at' => $report->created_at->toIso8601String(),
             ],
         ]);
     }

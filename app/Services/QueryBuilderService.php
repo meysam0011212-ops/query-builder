@@ -15,7 +15,6 @@ use Illuminate\Support\Str;
 class QueryBuilderService
 {
     private array $config;
-    private string $query;
     private array $tableAliases = [];
 
     public function __construct()
@@ -248,9 +247,9 @@ class QueryBuilderService
                 'user_id'    => $query->user_id,
                 'title'      => $query->title,
                 'query'      => $query->query,
-                'user_name'  => $query->user?->name,
-                'created_at' => $query->created_at?->toIso8601String(),
-                'updated_at' => $query->updated_at?->toIso8601String(),
+                'user_name'  => $query->user->name,
+                'created_at' => $query->created_at->toIso8601String(),
+                'updated_at' => $query->updated_at->toIso8601String(),
             ])
             ->all();
     }
@@ -273,9 +272,9 @@ class QueryBuilderService
                 'user_id'    => $query->user_id,
                 'title'      => $query->title,
                 'query'      => $query->query,
-                'user_name'  => $query->user?->name,
-                'created_at' => $query->created_at?->toIso8601String(),
-                'updated_at' => $query->updated_at?->toIso8601String(),
+                'user_name'  => $query->user->name,
+                'created_at' => $query->created_at->toIso8601String(),
+                'updated_at' => $query->updated_at->toIso8601String(),
             ])
             ->all();
     }
@@ -284,7 +283,7 @@ class QueryBuilderService
      * Validates and executes the DSL query.
      *
      * @throws \InvalidArgumentException on invalid input
-     * @return array{rows: array, total: int}
+     * @return array{rows: array, total: int, raw_sql: string}
      */
     public function execute(array $dsl, int $page = 1, ?int $perPage = null): array
     {
@@ -312,10 +311,6 @@ class QueryBuilderService
         Log::debug('After query', [
             'memory' => memory_get_usage(true)
         ]);
-
-//        $data = array_map(fn($row) => (array) $row, $rows);
-//
-//        $total = $this->countResults($dsl);
 
         return [
             'rows'    => $rows,
@@ -347,7 +342,7 @@ class QueryBuilderService
         $stmt->execute($bindings);
 
         $count = 0;
-        $onePercent = max(10, intdiv($report?->total_records ?? 0, 100));
+        $onePercent = max(10, intdiv($report?->total_records, 100));
 
         while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
             $count++;
@@ -594,46 +589,14 @@ class QueryBuilderService
         }
     }
 
-    private function buildTitle(array $dsl): string
-    {
-        $parts = [$this->getSourceLabel($dsl['from'] ?? null)];
-
-        if (!empty($dsl['select'])) {
-            $selectLabels = array_map(
-                fn (array $item) => $this->getColumnLabel($item['source'] ?? null, $item['column'] ?? null),
-                array_slice($dsl['select'], 0, 3)
-            );
-
-            $selectLabels = array_filter($selectLabels, fn ($label) => $label !== '');
-            if ($selectLabels) {
-                $parts[] = implode(', ', $selectLabels);
-            }
-        }
-
-        return Str::limit(implode(' - ', array_filter($parts)), 80, '');
-    }
-
-    private function getSourceLabel(?string $source): string
-    {
-        return $this->config['sources'][$source]['label'] ?? ($source ?: 'Query');
-    }
-
-    private function getColumnLabel(?string $source, ?string $column): string
-    {
-        if (!$source || !$column) {
-            return '';
-        }
-
-        return $this->config['sources'][$source]['columns'][$column]['label'] ?? $column;
-    }
-
     // -------------------------------------------------------------------------
     // SQL Builder
     // -------------------------------------------------------------------------
 
+    private const string COUNT_DISTINCT = 'COUNT DISTINCT';
     private const array ALLOWED_AGGREGATES = [
         'AVG', 'BIT_AND', 'BIT_OR', 'BIT_XOR',
-        'COUNT', 'COUNT DISTINCT',
+        'COUNT', self::COUNT_DISTINCT,
         'GROUP_CONCAT', 'JSON_ARRAYAGG', 'JSON_OBJECTAGG',
         'MAX', 'MIN', 'STD', 'STDDEV', 'STDDEV_POP', 'STDDEV_SAMP',
         'SUM', 'VAR_POP', 'VAR_SAMP', 'VARIANCE',
@@ -666,7 +629,7 @@ class QueryBuilderService
             $alias     = $item['alias'] ?? null;
 
             if ($aggregate && in_array($aggregate, self::ALLOWED_AGGREGATES, true)) {
-                if ($aggregate === 'COUNT DISTINCT') {
+                if ($aggregate === self::COUNT_DISTINCT) {
                     $col = "COUNT(DISTINCT {$col})";
                 } else {
                     $col = "{$aggregate}({$col})";
@@ -825,7 +788,7 @@ class QueryBuilderService
         $direction = strtoupper($orderBy['direction'] ?? 'ASC');
 
         if ($aggregate && in_array($aggregate, self::ALLOWED_AGGREGATES, true)) {
-            if ($aggregate === 'COUNT DISTINCT') {
+            if ($aggregate === self::COUNT_DISTINCT) {
                 $expr = "COUNT(DISTINCT {$col})";
             } else {
                 $expr = "{$aggregate}({$col})";
@@ -863,11 +826,10 @@ class QueryBuilderService
             $aggregate = strtoupper($cond['aggregate'] ?? '');
             $column    = $cond['column'] ?? '';
             $operator  = strtoupper($cond['operator'] ?? '=');
-            $value     = $cond['value'] ?? '';
 
             if ($column === '*') {
                 $expr = "{$aggregate}(*)";
-            } elseif ($aggregate === 'COUNT DISTINCT') {
+            } elseif ($aggregate === self::COUNT_DISTINCT) {
                 $occurrence = (int) ($cond['occurrence'] ?? 0);
                 $col = $this->quoteIdentifier($this->getAlias($cond['source'], $occurrence)) . '.' . $this->quoteIdentifier($column);
                 $expr = "COUNT(DISTINCT {$col})";
@@ -1012,7 +974,7 @@ class QueryBuilderService
     private function quoteIdentifier(string $name): string
     {
         // Only letters, numbers, and underscores are allowed
-        if (!preg_match('/^[a-zA-Z0-9_]+$/', $name)) {
+        if (!preg_match('/^\w+$/', $name)) {
             throw new \InvalidArgumentException("Invalid identifier: \"{$name}\"");
         }
 

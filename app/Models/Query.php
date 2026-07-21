@@ -36,6 +36,9 @@ class Query extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<User, static>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

@@ -29,7 +29,7 @@ class QueryBuilderController extends Controller
                 'id'         => $query->id,
                 'title'      => $query->title,
                 'query'      => $query->query,
-                'created_at' => $query->created_at?->toIso8601String(),
+                'created_at' => $query->created_at->toIso8601String(),
             ],
         ]);
     }
@@ -69,7 +69,8 @@ class QueryBuilderController extends Controller
 
     public function searchSaved(Request $request): JsonResponse
     {
-        $term = trim((string) $request->query('query', ''));
+        $query = $request->query('query', '');
+        $term = trim((is_string($query) ? $query : ''));
 
         return response()->json([
             'data' => $this->service->searchSavedQueries($request->user()->id, $term),

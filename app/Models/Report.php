@@ -7,14 +7,16 @@ use App\Enum\ReportStatusEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * @property-read int $id
  * @property-read int $user_id
  * @property-read ReportStatusEnum $status
  * @property-read  string $file_path
- * @property  int $processed_records
- * @property-read  $created_at
+ * @property-read  ?int $total_records
+ * @property  ?int $processed_records
+ * @property-read Carbon $created_at
  * @property-read array $query
  */
 class Report extends Model

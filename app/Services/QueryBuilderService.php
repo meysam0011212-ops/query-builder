@@ -631,7 +631,7 @@ class QueryBuilderService
     // SQL Builder
     // -------------------------------------------------------------------------
 
-    private const ALLOWED_AGGREGATES = [
+    private const array ALLOWED_AGGREGATES = [
         'AVG', 'BIT_AND', 'BIT_OR', 'BIT_XOR',
         'COUNT', 'COUNT DISTINCT',
         'GROUP_CONCAT', 'JSON_ARRAYAGG', 'JSON_OBJECTAGG',
@@ -716,7 +716,6 @@ class QueryBuilderService
             // Track and resolve right source occurrence (the join target)
             $rightSource = $join['source'];
             $joinOccurrences[$rightSource] = ($joinOccurrences[$rightSource] ?? -1) + 1;
-            $rightOccurrence = (int) ($join['on']['right_occurrence'] ?? $joinOccurrences[$rightSource]);
             $rightCol  = $this->quoteIdentifier($alias) . '.' . $this->quoteIdentifier($join['on']['right_column']);
 
             $parts[] = "{$type} {$tableSql} ON {$leftCol} = {$rightCol}";

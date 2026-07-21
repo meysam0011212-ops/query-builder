@@ -10,6 +10,7 @@ use App\Services\QueryBuilderService;
 use App\Services\ReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
@@ -48,7 +49,7 @@ class ReportController extends Controller
 
         $rd = ReportDownload::query()->create([
             'report_id' => $report->id,
-            'user_id'   => auth()->id(),
+            'user_id'   => Auth::id(),
         ]);
 
         Log::debug('rd', [$rd]);

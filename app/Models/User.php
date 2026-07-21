@@ -14,6 +14,8 @@ use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property-read int $id
+ * @property-read string $name
+ * @property-read string $email
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]

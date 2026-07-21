@@ -212,31 +212,26 @@ class QueryBuilderService
 
     public function export(array $dsl, int $userId, int $queryId): Report
     {
-        try {
-            $this->validate($dsl);
+        $this->validate($dsl);
 
-            $countRows = $this->countResults($dsl);
+        $countRows = $this->countResults($dsl);
 
-            $report = Report::query()->create([
-                'user_id' => $userId,
-                'query_id' => $queryId,
-                'status' => ReportStatusEnum::PENDING,
-                'query'    => $dsl,
-                'total_records'    => $countRows,
-                'processed_records'    => 0,
-            ]);
+        $report = Report::query()->create([
+            'user_id' => $userId,
+            'query_id' => $queryId,
+            'status' => ReportStatusEnum::PENDING,
+            'query'    => $dsl,
+            'total_records'    => $countRows,
+            'processed_records'    => 0,
+        ]);
 
-            $report = Report::query()->with(['user'])->find($report->id);
+        $report = Report::query()->with(['user'])->find($report->id);
 
-            event(new ReportEvent($report->asDTO()));
+        event(new ReportEvent($report->asDTO()));
 
-            GenerateReport::dispatch($report);
+        GenerateReport::dispatch($report);
 
-            return $report;
-
-        } catch (\Throwable $e) {
-            dd($e->getMessage(), $e->getFile(), $e->getLine(), $e->getCode(), $e->getTraceAsString());
-        }
+        return $report;
     }
 
     /**
@@ -335,7 +330,12 @@ class QueryBuilderService
 
         [$sql, $bindings] = $this->buildSql($dsl, null, null);
 
-        Log::info('generated sql', ['sql' => $sql, 'bindings' => $bindings]);
+        Log::debug('generated sql', [
+            'report_id' => $report?->id,
+            'total_records' => $report?->total_records,
+            'sql' => $sql,
+            'bindings' => $bindings
+        ]);
 
         $pdo = DB::connection('mysql2')->getPdo();
         $pdo->setAttribute(
@@ -346,28 +346,13 @@ class QueryBuilderService
         $stmt = $pdo->prepare($sql);
         $stmt->execute($bindings);
 
-        Log::debug($sql, $bindings);
-
         $count = 0;
-
-        Log::debug(sprintf('Report %s: total_records=%d', $report?->id, $report?->total_records));
-
-        $onePercent = $report->total_records > 100 ? intval($report->total_records / 100) : 10;
+        $onePercent = max(10, intdiv($report?->total_records ?? 0, 100));
 
         while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
             $count++;
 
-            if ($count % $onePercent === 0) {
-                if ($report) {
-                    $report->processed_records = $count;
-                    $report->save();
-                    Log::debug('Report Payload', ($report->asDTO()->toArray()));
-                    event(new ReportEvent($report->asDTO()));
-                }
-            }
-
-//            $row['x'] = $count;
-//            Log::info('row value::'.gettype($row), $row);
+            $this->updateReportProgress($report, $count, $onePercent);
 
             yield $row;
         }
@@ -379,6 +364,20 @@ class QueryBuilderService
         $countRow = DB::connection('mysql2')->selectOne($sql, $bindings);
 
         return (int) ($countRow->total ?? array_values((array) $countRow)[0] ?? 0);
+    }
+
+    private function updateReportProgress(?Report $report, int $count, int $interval): void
+    {
+        if (!$report || $count % $interval !== 0) {
+            return;
+        }
+
+        $report->processed_records = $count;
+        $report->save();
+
+        Log::debug('Report Payload', $report->asDTO()->toArray());
+
+        event(new ReportEvent($report->asDTO()));
     }
 
     private function buildCountSql(array $dsl): array

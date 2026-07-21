@@ -17,7 +17,8 @@
         "laravel/tinker": "^3.0",
         "phpoffice/phpspreadsheet": "^5.8",
         "pusher/pusher-php-server": "^7.2",
-        "rap2hpoutre/fast-excel": "^5.9"
+        "rap2hpoutre/fast-excel": "^5.9",
+        "ext-pdo": "*"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

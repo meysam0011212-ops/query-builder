@@ -51,40 +51,11 @@ class GenerateReport implements ShouldQueue
             $extension = 'xlsx';
             $excelPath = $path . '.' . $extension;
 
-//            Log::info('$excelPath ' . $excelPath);
-
             $rows = $this->service->exportRows($this->report->query, $this->report);
-
-//            Log::info('$rows: ' . json_encode($rows));
 
             (new FastExcel($rows))->export($excelPath);
 
             $fileSize = filesize($excelPath);
-
-//            Log::info('$fileSize ', [$fileSize, $this->mb($fileSize)]);
-
-//            if ($this->mb($fileSize) >= 1) {
-//                $extension = 'zip';
-//
-//                $zip = new ZipArchive();
-//
-//                $zipPath = $path . '.' . $extension;
-//
-//                Log::info('$zipPath ' . $zipPath);
-//
-//                if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
-//
-//                    Log::info('CreateZIP ' . $zipPath);
-//
-//                    $zip->addFile($excelPath, basename($excelPath));
-//
-//                    $zip->close();
-//
-//                    clearstatcache(true, $zipPath);
-//
-//                    $fileSize = filesize($zipPath);
-//                }
-//            }
 
             $this->report->update([
                 'status' => ReportStatusEnum::COMPLETED,
@@ -108,10 +79,5 @@ class GenerateReport implements ShouldQueue
 
             throw new \Exception($e->getMessage(), $e->getCode(),  $e);
         }
-    }
-
-    private function mb(int $fileSize): int
-    {
-        return round($fileSize/1024/1024, 2);
     }
 }

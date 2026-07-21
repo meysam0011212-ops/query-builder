@@ -662,7 +662,8 @@ class QueryBuilderService
             $source    = $item['source'] ?? '';
             $column    = $item['column'] ?? '';
             $aggregate = strtoupper($item['aggregate'] ?? '');
-            $col       = $this->quoteIdentifier($this->getAlias($source)) . '.' . $this->quoteIdentifier($column);
+            $occurrence = (int) ($item['occurrence'] ?? 0);
+            $col       = $this->quoteIdentifier($this->getAlias($source, $occurrence)) . '.' . $this->quoteIdentifier($column);
             $alias     = $item['alias'] ?? null;
 
             if ($aggregate && in_array($aggregate, self::ALLOWED_AGGREGATES, true)) {
@@ -695,6 +696,7 @@ class QueryBuilderService
     {
         $parts    = [];
         $bindings = [];
+        $joinOccurrences = [];
 
         foreach ($joins as $i => $join) {
             $type      = strtoupper($join['type']);
@@ -707,7 +709,15 @@ class QueryBuilderService
                 $tableSql = $realTable;
             }
 
-            $leftCol   = $this->quoteIdentifier($this->getAlias($join['on']['left_source']))  . '.' . $this->quoteIdentifier($join['on']['left_column']);
+            // Resolve left source occurrence
+            $leftSource = $join['on']['left_source'];
+            $leftOccurrence = (int) ($join['on']['left_occurrence'] ?? $joinOccurrences[$leftSource] ?? 0);
+            $leftCol   = $this->quoteIdentifier($this->getAlias($leftSource, $leftOccurrence))  . '.' . $this->quoteIdentifier($join['on']['left_column']);
+
+            // Track and resolve right source occurrence (the join target)
+            $rightSource = $join['source'];
+            $joinOccurrences[$rightSource] = ($joinOccurrences[$rightSource] ?? -1) + 1;
+            $rightOccurrence = (int) ($join['on']['right_occurrence'] ?? $joinOccurrences[$rightSource]);
             $rightCol  = $this->quoteIdentifier($alias) . '.' . $this->quoteIdentifier($join['on']['right_column']);
 
             $parts[] = "{$type} {$tableSql} ON {$leftCol} = {$rightCol}";
@@ -740,7 +750,9 @@ class QueryBuilderService
                     $bindings   = array_merge($bindings, $groupBindings);
                 }
             } else {
-                $col      = $this->quoteIdentifier($this->getAlias($item['source'])) . '.' . $this->quoteIdentifier($item['column']);
+                $source    = $item['source'] ?? '';
+                $occurrence = (int) ($item['occurrence'] ?? 0);
+                $col      = $this->quoteIdentifier($this->getAlias($source, $occurrence)) . '.' . $this->quoteIdentifier($item['column']);
                 $operator = strtoupper($item['operator']);
                 $value    = $item['value'];
                 $logic    = ($index === 0) ? '' : strtoupper($item['logic'] ?? 'AND');
@@ -809,8 +821,9 @@ class QueryBuilderService
             return '';
         }
 
-        $aggregate = strtoupper($orderBy['aggregate'] ?? '');
-        $col       = $this->quoteIdentifier($this->getAlias($orderBy['source'])) . '.' . $this->quoteIdentifier($orderBy['column']);
+        $aggregate  = strtoupper($orderBy['aggregate'] ?? '');
+        $occurrence = (int) ($orderBy['occurrence'] ?? 0);
+        $col        = $this->quoteIdentifier($this->getAlias($orderBy['source'], $occurrence)) . '.' . $this->quoteIdentifier($orderBy['column']);
         $direction = strtoupper($orderBy['direction'] ?? 'ASC');
 
         if ($aggregate && in_array($aggregate, self::ALLOWED_AGGREGATES, true)) {
@@ -834,7 +847,8 @@ class QueryBuilderService
 
         $parts = [];
         foreach ($groupBy as $item) {
-            $parts[] = $this->quoteIdentifier($this->getAlias($item['source'])) . '.' . $this->quoteIdentifier($item['column']);
+            $occurrence = (int) ($item['occurrence'] ?? 0);
+            $parts[] = $this->quoteIdentifier($this->getAlias($item['source'], $occurrence)) . '.' . $this->quoteIdentifier($item['column']);
         }
 
         return implode(', ', $parts);
@@ -856,10 +870,12 @@ class QueryBuilderService
             if ($column === '*') {
                 $expr = "{$aggregate}(*)";
             } elseif ($aggregate === 'COUNT DISTINCT') {
-                $col = $this->quoteIdentifier($this->getAlias($cond['source'])) . '.' . $this->quoteIdentifier($column);
+                $occurrence = (int) ($cond['occurrence'] ?? 0);
+                $col = $this->quoteIdentifier($this->getAlias($cond['source'], $occurrence)) . '.' . $this->quoteIdentifier($column);
                 $expr = "COUNT(DISTINCT {$col})";
             } else {
-                $col = $this->quoteIdentifier($this->getAlias($cond['source'])) . '.' . $this->quoteIdentifier($column);
+                $occurrence = (int) ($cond['occurrence'] ?? 0);
+                $col = $this->quoteIdentifier($this->getAlias($cond['source'], $occurrence)) . '.' . $this->quoteIdentifier($column);
                 $expr = "{$aggregate}({$col})";
             }
 
@@ -897,7 +913,7 @@ class QueryBuilderService
         }
     }
 
-    private function getAlias(string $source): string
+    private function getAlias(string $source, int $occurrence = 0): string
     {
         if (!isset($this->tableAliases[$source])) {
             return $source;
@@ -909,8 +925,10 @@ class QueryBuilderService
             return $entries[0]['alias'];
         }
 
+        // Multiple occurrences — resolve by occurrence index (0-based)
+        $target = $occurrence + 1; // internal occurrence is 1-based
         foreach ($entries as $entry) {
-            if ($entry['occurrence'] === 1) {
+            if ($entry['occurrence'] === $target) {
                 return $entry['alias'];
             }
         }

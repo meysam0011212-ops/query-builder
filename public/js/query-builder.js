@@ -30,6 +30,8 @@
         joinIdSeq:  0,
         condIdSeq:  0,
         groupIdSeq: 0,
+
+        sourceOccurrences: {}, // { sourceName: count } — tracks how many times each source appears (FROM + JOINs)
     };
 
     // =========================================================
@@ -135,7 +137,34 @@
     // =========================================================
     // Drag state (data being dragged)
     // =========================================================
-    let dragData = null; // { type: 'source'|'column', source, column?, label?, colType? }
+    let dragData = null; // { type: 'source'|'column', source, column?, label?, colType?, occurrence? }
+
+    // =========================================================
+    // Self-join occurrence helpers
+    // =========================================================
+    function computeSourceOccurrences() {
+        const counts = {};
+        if (State.from) {
+            counts[State.from.source] = (counts[State.from.source] || 0) + 1;
+        }
+        State.joins.forEach(j => {
+            if (j.source) {
+                counts[j.source] = (counts[j.source] || 0) + 1;
+            }
+        });
+        State.sourceOccurrences = counts;
+    }
+
+    function isSelfJoin() {
+        return Object.values(State.sourceOccurrences).some(c => c > 1);
+    }
+
+    function getSourceLabelWithOccurrence(sourceName, occurrence) {
+        if (!isSelfJoin() || !State.sourceOccurrences[sourceName] || State.sourceOccurrences[sourceName] <= 1) {
+            return getSourceLabel(sourceName);
+        }
+        return `${getSourceLabel(sourceName)} (${occurrence + 1})`;
+    }
 
     // =========================================================
     // Init
@@ -177,69 +206,80 @@
     // =========================================================
     function renderSidebar() {
         DOM.sourceList.innerHTML = '';
+        computeSourceOccurrences();
 
         State.sources.forEach(src => {
-            const card = Templates.sourceCard.cloneNode(true);
+            const occurrences = State.sourceOccurrences[src.name] || 1;
 
-            const el = card.querySelector('.source-card');
-            el.dataset.source = src.name;
-            el.classList.add('is-collapsed');
+            for (let occ = 0; occ < occurrences; occ++) {
+                const card = Templates.sourceCard.cloneNode(true);
 
-            card.querySelector('.source-type-badge').textContent = src.type;
-            card.querySelector('.source-card-label').textContent  = src.label;
+                const el = card.querySelector('.source-card');
+                el.dataset.source = src.name;
+                el.dataset.occurrence = occ;
+                el.classList.add('is-collapsed');
 
-            const colsWrap = card.querySelector('.source-card-columns');
-            src.columns.forEach(col => {
-                const chip = Templates.columnChip.cloneNode(true);
-                const chipEl = chip.querySelector('.column-chip');
-                chipEl.dataset.source  = src.name;
-                chipEl.dataset.column  = col.name;
-                chipEl.dataset.colType = col.type;
-                chipEl.dataset.label   = col.label;
-                chip.querySelector('.col-type-dot').dataset.type = col.type;
-                chip.querySelector('.col-label').textContent     = col.label;
-                colsWrap.appendChild(chip);
-            });
+                card.querySelector('.source-type-badge').textContent = src.type;
 
-            DOM.sourceList.appendChild(card);
+                const label = occurrences > 1
+                    ? `${src.label} (${occ + 1})`
+                    : src.label;
+                card.querySelector('.source-card-label').textContent = label;
 
-            // drag events on source card
-            el.addEventListener('dragstart', e => {
-                dragData = { type: 'source', source: src.name, label: src.label };
-                e.dataTransfer.effectAllowed = 'copy';
-            });
-
-            el.addEventListener('click', e => {
-                if (e.target.closest('.column-chip')) return;
-
-                const isExpanded = el.classList.contains('is-expanded');
-                const shouldExpand = !isExpanded;
-
-                document.querySelectorAll('#source-list .source-card').forEach(item => {
-                    const isFirst = item.dataset.source === State.sources[0]?.name;
-                    item.classList.toggle('is-expanded', shouldExpand && item === el);
-                    item.classList.toggle('is-collapsed', !(shouldExpand && item === el));
-                    item.setAttribute('aria-expanded', String(shouldExpand && item === el));
-                    if (!isFirst && item !== el) {
-                        item.classList.add('is-collapsed');
-                    }
+                const colsWrap = card.querySelector('.source-card-columns');
+                src.columns.forEach(col => {
+                    const chip = Templates.columnChip.cloneNode(true);
+                    const chipEl = chip.querySelector('.column-chip');
+                    chipEl.dataset.source     = src.name;
+                    chipEl.dataset.column     = col.name;
+                    chipEl.dataset.colType    = col.type;
+                    chipEl.dataset.label      = col.label;
+                    chipEl.dataset.occurrence = occ;
+                    chip.querySelector('.col-type-dot').dataset.type = col.type;
+                    chip.querySelector('.col-label').textContent     = col.label;
+                    colsWrap.appendChild(chip);
                 });
-            });
 
-            // drag events on column chips
-            el.querySelectorAll('.column-chip').forEach(chip => {
-                chip.addEventListener('dragstart', e => {
-                    e.stopPropagation();
-                    dragData = {
-                        type:    'column',
-                        source:  chip.dataset.source,
-                        column:  chip.dataset.column,
-                        colType: chip.dataset.colType,
-                        label:   chip.dataset.label,
-                    };
+                DOM.sourceList.appendChild(card);
+
+                // drag events on source card
+                el.addEventListener('dragstart', e => {
+                    dragData = { type: 'source', source: src.name, label: label, occurrence: occ };
                     e.dataTransfer.effectAllowed = 'copy';
                 });
-            });
+
+                el.addEventListener('click', e => {
+                    if (e.target.closest('.column-chip')) return;
+
+                    const isExpanded = el.classList.contains('is-expanded');
+                    const shouldExpand = !isExpanded;
+
+                    document.querySelectorAll('#source-list .source-card').forEach(item => {
+                        item.classList.toggle('is-expanded', shouldExpand && item === el);
+                        item.classList.toggle('is-collapsed', !(shouldExpand && item === el));
+                        item.setAttribute('aria-expanded', String(shouldExpand && item === el));
+                        if (item !== el) {
+                            item.classList.add('is-collapsed');
+                        }
+                    });
+                });
+
+                // drag events on column chips
+                el.querySelectorAll('.column-chip').forEach(chip => {
+                    chip.addEventListener('dragstart', e => {
+                        e.stopPropagation();
+                        dragData = {
+                            type:       'column',
+                            source:     chip.dataset.source,
+                            column:     chip.dataset.column,
+                            colType:    chip.dataset.colType,
+                            label:      chip.dataset.label,
+                            occurrence: parseInt(chip.dataset.occurrence, 10) || 0,
+                        };
+                        e.dataTransfer.effectAllowed = 'copy';
+                    });
+                });
+            }
         });
     }
 
@@ -340,6 +380,8 @@
             renderJoins();
             renderConditions();
             syncOrderbyControls();
+            computeSourceOccurrences();
+            renderSidebar();
             updateButtons();
             updateDslPreview();
         });
@@ -371,6 +413,8 @@
             renderJoins();
             renderConditions();
             syncOrderbyControls();
+            computeSourceOccurrences();
+            renderSidebar();
             updateButtons();
             updateDslPreview();
         });
@@ -411,10 +455,10 @@
             }
 
             // Prevent duplicates
-            const exists = State.select.some(s => s.source === data.source && s.column === data.column);
+            const exists = State.select.some(s => s.source === data.source && s.column === data.column && (s.occurrence || 0) === (data.occurrence || 0));
             if (exists) { showToast('This column has already been added', 'error'); return; }
 
-            State.select.push({ source: data.source, column: data.column, label: data.label, aggregate: null });
+            State.select.push({ source: data.source, column: data.column, label: data.label, aggregate: null, occurrence: data.occurrence || 0 });
             renderSelectTags();
             updateDslPreview();
         });
@@ -440,7 +484,10 @@
             const wrapper = document.createElement('div');
             wrapper.className = 'select-tag-wrap';
 
-            const tag = makeDroppedTag(item.source, item.column, item.label, () => {
+            const displayLabel = getSourceLabelWithOccurrence(item.source, item.occurrence || 0)
+                + '.' + (item.label || item.column);
+
+            const tag = makeDroppedTag(item.source, item.column, displayLabel, () => {
                 State.select.splice(i, 1);
                 renderSelectTags();
                 updateDslPreview();
@@ -587,6 +634,8 @@
         });
 
         updateGroupbyZone();
+        computeSourceOccurrences();
+        renderSidebar();
     }
 
     function getAllAvailableColumns(upToJoinIndex) {
@@ -653,7 +702,8 @@
             id: ++State.condIdSeq,
             source: null, column: null, colType: null,
             operator: null, value: null,
-            logic: 'AND'
+            logic: 'AND',
+            occurrence: 0,
         };
     }
 
@@ -739,12 +789,13 @@
                 showToast('This column is from a table not in FROM or JOINs and cannot be used in the WHERE condition.', 'error');
                 return;
             }
-            cond.source   = data.source;
-            cond.column   = data.column;
-            cond.colType  = data.colType;
-            cond.label    = data.label;
-            cond.operator = null;
-            cond.value    = null;
+            cond.source    = data.source;
+            cond.column    = data.column;
+            cond.colType   = data.colType;
+            cond.label     = data.label;
+            cond.occurrence = data.occurrence || 0;
+            cond.operator  = null;
+            cond.value     = null;
             renderConditions();
             updateDslPreview();
         });
@@ -1156,22 +1207,22 @@
                 return;
             }
 
-            const inSelect = State.select.some(s => s.source === data.source && s.column === data.column);
+            const inSelect = State.select.some(s => s.source === data.source && s.column === data.column && (s.occurrence || 0) === (data.occurrence || 0));
             if (!inSelect) {
                 showToast('A column must be in the SELECT section before it can be added to GROUP BY.', 'error');
                 return;
             }
 
-            const selectItem = State.select.find(s => s.source === data.source && s.column === data.column);
+            const selectItem = State.select.find(s => s.source === data.source && s.column === data.column && (s.occurrence || 0) === (data.occurrence || 0));
             if (selectItem && selectItem.aggregate) {
                 showToast('Columns with an aggregate function cannot be added to GROUP BY.', 'error');
                 return;
             }
 
-            const exists = State.groupBy.some(g => g.source === data.source && g.column === data.column);
+            const exists = State.groupBy.some(g => g.source === data.source && g.column === data.column && (g.occurrence || 0) === (data.occurrence || 0));
             if (exists) { showToast('This column has already been added to GROUP BY', 'error'); return; }
 
-            State.groupBy.push({ source: data.source, column: data.column, label: data.label });
+            State.groupBy.push({ source: data.source, column: data.column, label: data.label, occurrence: data.occurrence || 0 });
             renderGroupbyTags();
             renderSelectTags();
             updateHavingZone();
@@ -1196,7 +1247,7 @@
         State.groupBy.forEach((item, i) => {
             const tag = makeDroppedTag(item.source, item.column, item.label, () => {
                 State.groupBy.splice(i, 1);
-                State.having = State.having.filter(h => !(h.source === item.source && h.column === item.column));
+                State.having = State.having.filter(h => !(h.source === item.source && h.column === item.column && (h.occurrence || 0) === (item.occurrence || 0)));
                 renderGroupbyTags();
                 renderSelectTags();
                 renderHavingConditions();
@@ -1243,6 +1294,7 @@
             source: s.source,
             column: s.column,
             label: s.label || `${s.source}.${s.column}`,
+            occurrence: s.occurrence || 0,
         }));
         const hasCount = State.select.some(s => s.aggregate === 'COUNT');
         if (hasCount) {
@@ -1297,15 +1349,16 @@
             colSel.className = 'having-col-sel';
             havingColumns().forEach(c => {
                 const opt = document.createElement('option');
-                opt.value = JSON.stringify({ source: c.source, column: c.column });
+                opt.value = JSON.stringify({ source: c.source, column: c.column, occurrence: c.occurrence });
                 opt.textContent = c.label;
-                if (cond.source === c.source && cond.column === c.column) opt.selected = true;
+                if (cond.source === c.source && cond.column === c.column && (cond.occurrence || 0) === (c.occurrence || 0)) opt.selected = true;
                 colSel.appendChild(opt);
             });
             colSel.addEventListener('change', () => {
                 const parsed = JSON.parse(colSel.value);
                 State.having[i].source = parsed.source;
                 State.having[i].column = parsed.column;
+                State.having[i].occurrence = parsed.occurrence || 0;
                 updateDslPreview();
             });
 
@@ -1360,6 +1413,7 @@
                 column: cols[0].column,
                 operator: HAVING_OPERATORS[0],
                 value: '',
+                occurrence: cols[0].occurrence || 0,
             });
             renderHavingConditions();
             updateDslPreview();
@@ -1380,10 +1434,10 @@
             if (s.aggregate) {
                 const slug = `agg_${i}`;
                 opt.value = slug;
-                opt.textContent = `${s.aggregate}(${s.column}) — ${s.label}`;
+                opt.textContent = `${s.aggregate}(${s.column}) — ${getSourceLabelWithOccurrence(s.source, s.occurrence || 0)}.${s.label}`;
             } else {
-                opt.value = `col_${s.source}::${s.column}`;
-                opt.textContent = s.label;
+                opt.value = `col_${s.source}::${s.column}::${s.occurrence || 0}`;
+                opt.textContent = `${getSourceLabelWithOccurrence(s.source, s.occurrence || 0)}.${s.label}`;
             }
             sel.appendChild(opt);
         });
@@ -1411,16 +1465,18 @@
                         column:    item.column,
                         aggregate: item.aggregate,
                         direction: dir,
+                        occurrence: item.occurrence || 0,
                     };
                 }
             } else {
-                const [, srcCol] = val.split('col_');
-                const [source, column] = (srcCol || '').split('::');
+                const [, srcColOcc] = val.split('col_');
+                const [source, column, occurrence] = (srcColOcc || '').split('::');
                 State.orderBy = {
                     source,
                     column,
                     aggregate: null,
                     direction: dir,
+                    occurrence: parseInt(occurrence, 10) || 0,
                 };
             }
             updateDslPreview();
@@ -1444,10 +1500,10 @@
 
         const ob = State.orderBy;
         if (ob.aggregate) {
-            const idx = State.select.findIndex(s => s.source === ob.source && s.column === ob.column && s.aggregate === ob.aggregate);
+            const idx = State.select.findIndex(s => s.source === ob.source && s.column === ob.column && s.aggregate === ob.aggregate && (s.occurrence || 0) === (ob.occurrence || 0));
             if (idx >= 0) DOM.orderbySelect.value = `agg_${idx}`;
         } else {
-            DOM.orderbySelect.value = `col_${ob.source}::${ob.column}`;
+            DOM.orderbySelect.value = `col_${ob.source}::${ob.column}::${ob.occurrence || 0}`;
         }
 
         const dirRadio = document.querySelector(`input[name="order_dir"][value="${ob.direction}"]`);
@@ -1482,6 +1538,7 @@
                     operator: item.operator,
                     value:    item.value,
                 };
+                if (item.occurrence) obj.occurrence = item.occurrence;
                 if (idx > 0) obj.logic = item.logic || 'AND';
                 result.push(obj);
             }
@@ -1498,6 +1555,7 @@
             dsl.select = State.select.map(s => {
                 const item = { source: s.source, column: s.column };
                 if (s.aggregate) item.aggregate = s.aggregate;
+                if (s.occurrence) item.occurrence = s.occurrence;
                 return item;
             });
         }
@@ -1525,7 +1583,11 @@
         }
 
         if (State.groupBy.length) {
-            dsl.group_by = State.groupBy.map(g => ({ source: g.source, column: g.column }));
+            dsl.group_by = State.groupBy.map(g => {
+                const item = { source: g.source, column: g.column };
+                if (g.occurrence) item.occurrence = g.occurrence;
+                return item;
+            });
         }
 
         if (State.having.length) {
@@ -1533,13 +1595,17 @@
                 h.aggregate && h.column && h.operator && h.value !== '' && h.value !== null
             );
             if (validHaving.length) {
-                dsl.having = validHaving.map(h => ({
-                    aggregate: h.aggregate,
-                    source:    h.source,
-                    column:    h.column,
-                    operator:  h.operator,
-                    value:     h.value,
-                }));
+                dsl.having = validHaving.map(h => {
+                    const item = {
+                        aggregate: h.aggregate,
+                        source:    h.source,
+                        column:    h.column,
+                        operator:  h.operator,
+                        value:     h.value,
+                    };
+                    if (h.occurrence) item.occurrence = h.occurrence;
+                    return item;
+                });
             }
         }
 
@@ -1549,9 +1615,8 @@
                 column:    State.orderBy.column,
                 direction: State.orderBy.direction,
             };
-            if (State.orderBy.aggregate) {
-                dsl.order_by.aggregate = State.orderBy.aggregate;
-            }
+            if (State.orderBy.aggregate) dsl.order_by.aggregate = State.orderBy.aggregate;
+            if (State.orderBy.occurrence) dsl.order_by.occurrence = State.orderBy.occurrence;
         }
 
         return dsl;
@@ -1582,6 +1647,7 @@
                 operator: item.operator || null,
                 value:    item.value ?? null,
                 logic:    item.logic || 'AND',
+                occurrence: item.occurrence || 0,
             };
         });
     }
@@ -1596,6 +1662,7 @@
             column: item.column,
             label: getColumnLabel(item.source, item.column),
             aggregate: item.aggregate || null,
+            occurrence: item.occurrence || 0,
         }));
 
         State.joins = (dsl.joins || []).map((join, index) => ({
@@ -1616,6 +1683,7 @@
             source: item.source,
             column: item.column,
             label: getColumnLabel(item.source, item.column),
+            occurrence: item.occurrence || 0,
         }));
 
         State.having = (dsl.having || []).map(item => ({
@@ -1624,6 +1692,7 @@
             column:    item.column || '',
             operator:  item.operator || '=',
             value:     item.value ?? '',
+            occurrence: item.occurrence || 0,
         }));
 
         State.orderBy = dsl.order_by
@@ -1632,6 +1701,7 @@
                 column:    dsl.order_by.column,
                 aggregate: dsl.order_by.aggregate || null,
                 direction: dsl.order_by.direction || 'ASC',
+                occurrence: dsl.order_by.occurrence || 0,
             }
             : null;
 
@@ -1647,6 +1717,8 @@
         syncOrderbyControls();
         updateGroupbyZone();
         updateHavingZone();
+        computeSourceOccurrences();
+        renderSidebar();
         updateButtons();
         updateDslPreview();
     }
@@ -2748,6 +2820,8 @@
         syncOrderbyControls();
         updateGroupbyZone();
         updateHavingZone();
+        computeSourceOccurrences();
+        renderSidebar();
         updateDslPreview();
     }
 

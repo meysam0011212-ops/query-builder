@@ -507,3 +507,143 @@ it('returns metadata with operators and join types', function () {
         ->and($metadata['join_types'])->not->toBeEmpty()
         ->and($metadata['max_joins'])->toBeGreaterThan(0);
 });
+
+// ---------------------------------------------------------------------------
+// Self-join: occurrence-based alias resolution
+// ---------------------------------------------------------------------------
+
+it('builds correct self-join SQL with occurrence', function () {
+    $dsl = [
+        'from'   => 'players',
+        'select' => [
+            ['source' => 'players', 'column' => 'first_name', 'occurrence' => 0],
+            ['source' => 'players', 'column' => 'id',         'occurrence' => 1],
+        ],
+        'joins' => [
+            [
+                'type'   => 'LEFT JOIN',
+                'source' => 'players',
+                'on'     => [
+                    'left_source'  => 'players',
+                    'left_column'  => 'id',
+                    'right_source' => 'players',
+                    'right_column' => 'id',
+                ],
+            ],
+        ],
+    ];
+
+    $sql = $this->service->buildRawSql($dsl);
+
+    // FROM players should be bare (first occurrence, no alias needed)
+    expect($sql)->toContain('FROM `players`')
+        // JOIN should use alias
+        ->and($sql)->toContain('LEFT JOIN `players` AS `players_j1`')
+        // SELECT should qualify columns with correct aliases
+        ->and($sql)->toContain('`players`.`first_name`')
+        ->and($sql)->toContain('`players_j1`.`id`')
+        // ON clause should use correct aliases
+        ->and($sql)->toContain('`players`.`id` = `players_j1`.`id`');
+});
+
+it('builds correct self-join SQL with occurrence in conditions', function () {
+    $dsl = [
+        'from'   => 'players',
+        'select' => [
+            ['source' => 'players', 'column' => 'first_name', 'occurrence' => 0],
+        ],
+        'joins' => [
+            [
+                'type'   => 'LEFT JOIN',
+                'source' => 'players',
+                'on'     => [
+                    'left_source'  => 'players',
+                    'left_column'  => 'id',
+                    'right_source' => 'players',
+                    'right_column' => 'id',
+                ],
+            ],
+        ],
+        'conditions' => [
+            [
+                'source'     => 'players',
+                'column'     => 'first_name',
+                'operator'   => '=',
+                'value'      => 'Ali',
+                'occurrence' => 0,
+            ],
+            [
+                'source'     => 'players',
+                'column'     => 'sex',
+                'operator'   => '=',
+                'value'      => 'M',
+                'occurrence' => 1,
+                'logic'      => 'AND',
+            ],
+        ],
+    ];
+
+    $sql = $this->service->buildRawSql($dsl);
+
+    // WHERE should reference correct aliases
+    expect($sql)->toContain('`players`.`first_name` =')
+        ->and($sql)->toContain('`players_j1`.`sex` =');
+});
+
+it('auto-detects occurrences when occurrence is not provided', function () {
+    $dsl = [
+        'from'   => 'players',
+        'select' => [
+            ['source' => 'players', 'column' => 'first_name'],
+            ['source' => 'players', 'column' => 'id'],
+        ],
+        'joins' => [
+            [
+                'type'   => 'LEFT JOIN',
+                'source' => 'players',
+                'on'     => [
+                    'left_source'  => 'players',
+                    'left_column'  => 'id',
+                    'right_source' => 'players',
+                    'right_column' => 'id',
+                ],
+            ],
+        ],
+    ];
+
+    $sql = $this->service->buildRawSql($dsl);
+
+    // Without explicit occurrence, first reference should use base name
+    expect($sql)->toContain('`players`.`first_name`')
+        ->and($sql)->toContain('`players`.`id`');
+});
+
+it('handles self-join with GROUP BY and occurrence', function () {
+    $dsl = [
+        'from'   => 'players',
+        'select' => [
+            ['source' => 'players', 'column' => 'first_name', 'occurrence' => 0],
+            ['source' => 'players', 'column' => 'id',         'occurrence' => 1, 'aggregate' => 'COUNT'],
+        ],
+        'joins' => [
+            [
+                'type'   => 'LEFT JOIN',
+                'source' => 'players',
+                'on'     => [
+                    'left_source'  => 'players',
+                    'left_column'  => 'id',
+                    'right_source' => 'players',
+                    'right_column' => 'id',
+                ],
+            ],
+        ],
+        'group_by' => [
+            ['source' => 'players', 'column' => 'first_name', 'occurrence' => 0],
+        ],
+    ];
+
+    $sql = $this->service->buildRawSql($dsl);
+
+    expect($sql)->toContain('GROUP BY `players`.`first_name`')
+        ->and($sql)->toContain('COUNT(`players_j1`.`id`)');
+});

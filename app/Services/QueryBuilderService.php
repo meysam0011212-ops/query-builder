@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enum\ReportStatusEnum;
+use App\Events\PendingReportsCountEvent;
 use App\Events\ReportEvent;
 use App\Jobs\GenerateReport;
 use App\Models\Query;
@@ -228,6 +229,12 @@ class QueryBuilderService
 
         event(new ReportEvent($report->asDTO()));
 
+        $pendingCount = Report::query()
+            ->where('status', ReportStatusEnum::PENDING)
+            ->count();
+
+        event(new PendingReportsCountEvent($userId, $pendingCount));
+
         GenerateReport::dispatch($report);
 
         return $report;
@@ -346,6 +353,8 @@ class QueryBuilderService
 
         while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
             $count++;
+
+            usleep(500);
 
             $this->updateReportProgress($report, $count, $onePercent);
 

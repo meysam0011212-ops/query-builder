@@ -101,6 +101,7 @@
         reportModalTimeCalculation: $('report-modal-time-calculation'),
         reportModalMessage: $('report-modal-message'),
         reportModalDownload: $('report-modal-download'),
+        ongoingJobsCount: $('ongoing-jobs-count'),
     };
 
     const CURRENT_USER_ID = parseInt(document.querySelector('meta[name="auth-user-id"]')?.content, 10) || null;
@@ -199,6 +200,7 @@
         });
 
         bindGlobalEvents();
+        subscribeToUserPendingCount();
     }
 
     // =========================================================
@@ -2295,6 +2297,25 @@
         window.Echo.private(channelName)
             .listen('.reports.update', handleUpdate)
             .listen('reports.update', handleUpdate);
+    }
+
+    function subscribeToUserPendingCount() {
+        if (!window.Echo || !CURRENT_USER_ID) return;
+
+        const channelName = `user.${CURRENT_USER_ID}`;
+
+        window.Echo.private(channelName)
+            .listen('.pending.reports.count', payload => {
+                const count = parseInt(payload?.count, 10) || 0;
+                if (DOM.ongoingJobsCount) {
+                    if (count > 0) {
+                        DOM.ongoingJobsCount.textContent = `${count} ongoing`;
+                        DOM.ongoingJobsCount.style.display = '';
+                    } else {
+                        DOM.ongoingJobsCount.style.display = 'none';
+                    }
+                }
+            });
     }
 
     function openReportModal(reportLike, force = false) {

@@ -300,6 +300,7 @@
             <div class="report-modal-title" id="report-modal-title">
                 <span id="report-modal-status-icon" class="report-status-icon"></span>
                 <span>Report Status</span>
+                <span id="ongoing-jobs-count" class="ongoing-jobs-badge" style="display:none;"></span>
             </div>
             <button type="button" id="report-modal-close" class="btn btn-ghost btn-sm" aria-label="Close">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>

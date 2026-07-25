@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enum\ReportStatusEnum;
+use App\Events\PendingReportsCountEvent;
 use App\Events\ReportEvent;
 use App\Models\Report;
 use App\Services\QueryBuilderService;
@@ -70,6 +71,12 @@ class GenerateReport implements ShouldQueue
             ]);
 
             event(new ReportEvent($this->report->asDTO()));
+
+            $pendingCount = Report::query()
+                ->where('status', ReportStatusEnum::PENDING)
+                ->count();
+
+            event(new PendingReportsCountEvent($this->report->user_id, $pendingCount));
 
         } catch (\Throwable $e) {
             report($e);

@@ -10,6 +10,10 @@ Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
 
 
 
+Broadcast::channel('user.{id}', function (User $user, int $id) {
+    return (int) $user->id === (int) $id;
+});
+
 Broadcast::channel('reports.{reportId}', function (User $user, int $reportId) {
     return $user->id === Report::query()->find($reportId)?->user_id;
 });

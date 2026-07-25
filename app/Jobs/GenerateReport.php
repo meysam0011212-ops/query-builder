@@ -73,7 +73,9 @@ class GenerateReport implements ShouldQueue
             event(new ReportEvent($this->report->asDTO()));
 
             $pendingCount = Report::query()
-                ->where('status', ReportStatusEnum::PENDING)
+                ->where([
+                    ['status', '=', ReportStatusEnum::PENDING],
+                ])
                 ->count();
 
             event(new PendingReportsCountEvent($this->report->user_id, $pendingCount));
@@ -101,6 +103,12 @@ class GenerateReport implements ShouldQueue
                 'error_message' => $e->getMessage(),
             ]);
             event(new ReportEvent($this->report->asDTO()));
+
+            $pendingCount = Report::query()
+                ->where('status', ReportStatusEnum::PENDING)
+                ->count();
+
+            event(new PendingReportsCountEvent($this->report->user_id, $pendingCount));
         }
     }
 }

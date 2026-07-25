@@ -354,8 +354,6 @@ class QueryBuilderService
         while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
             $count++;
 
-            usleep(500);
-
             $this->updateReportProgress($report, $count, $onePercent);
 
             yield $row;

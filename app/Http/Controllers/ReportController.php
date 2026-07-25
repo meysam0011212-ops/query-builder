@@ -78,11 +78,11 @@ class ReportController extends Controller
             return $this->limitation_time_for_export;
         });
 
-//        if (!$limiter) {
-//            return response()->json([
-//                'message' => 'You already have a pending report for this query. Please wait and try again.',
-//            ], 429);
-//        }
+        if (!$limiter) {
+            return response()->json([
+                'message' => 'You already have a pending report for this query. Please wait and try again.',
+            ], 429);
+        }
 
         $report = $this->service->export($request->input('query'), $request->user()->id, (int) $queryId);
 

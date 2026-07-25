@@ -90,4 +90,17 @@ class GenerateReport implements ShouldQueue
             throw new \Exception($e->getMessage(), $e->getCode(),  $e);
         }
     }
+
+    public function failed(\Throwable $e): void
+    {
+        $this->report->refresh();
+
+        if ($this->report->status === ReportStatusEnum::PENDING || $this->report->status === ReportStatusEnum::PROCESSING) {
+            $this->report->update([
+                'status' => ReportStatusEnum::FAILED,
+                'error_message' => $e->getMessage(),
+            ]);
+            event(new ReportEvent($this->report->asDTO()));
+        }
+    }
 }

@@ -58,6 +58,29 @@ return [
             ],
         ],
 
+        'vw_competition_teams' => [
+            'label'   => 'Competition Teams',
+            'type'    => 'view',
+            'columns' => [
+                'id'        => ['label' => 'ID',          'type' => 'number'],
+                'NAME'      => ['label' => 'Name',        'type' => 'string'],
+                'team_name' => ['label' => 'Team Name',   'type' => 'string'],
+            ],
+        ],
+
+        'vw_competition_teams_players' => [
+            'label'   => 'Competition Teams and Players',
+            'type'    => 'view',
+            'columns' => [
+                'id'                => ['label' => 'ID',                  'type' => 'number'],
+                'name'              => ['label' => 'Name',                'type' => 'string'],
+                'team_id'           => ['label' => 'Team ID',             'type' => 'number'],
+                'team_name'         => ['label' => 'Team Name',           'type' => 'string'],
+                'player_first_name' => ['label' => 'Player First Name',   'type' => 'string'],
+                'player_last_name'  => ['label' => 'Player Last Name',    'type' => 'string'],
+            ],
+        ],
+
 //        'vw_event_report' => [
 //            'label'   => 'Match Report',
 //            'type'    => 'view',

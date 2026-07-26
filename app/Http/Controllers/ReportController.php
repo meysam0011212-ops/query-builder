@@ -92,6 +92,8 @@ class ReportController extends Controller
                 'id'         => $report->id,
                 'query'      => $report->query,
                 'created_at' => $report->created_at->toIso8601String(),
+                'user_name'  => $report->user?->name,
+                'status'     => $report->status,
             ],
         ]);
     }

@@ -97,6 +97,8 @@ class Report extends Model
 
     public function asDTO(): ReportData
     {
-        return ReportData::from($this->toArray());
+        return ReportData::from(array_merge($this->toArray(), [
+            'user_name' => $this->user?->name,
+        ]));
     }
 }

@@ -8,6 +8,7 @@ class ReportData
 {
     public int $id;
     public int $user_id;
+    public ?string $user_name = null;
     public int $query_id;
     public ?string $filename = null;
     public string $status;

@@ -81,6 +81,52 @@ return [
             ],
         ],
 
+        'vw_competition_moments' => [
+            'label'   => 'Competition Moments',
+            'type'    => 'view',
+            'columns' => [
+                'id'            => ['label' => 'ID',              'type' => 'number'],
+                'moments_count' => ['label' => 'Moments Count',   'type' => 'number'],
+                'name'          => ['label' => 'Name',            'type' => 'string'],
+            ],
+        ],
+
+        'vw_events_without_highlights' => [
+            'label'   => 'Events Without Highlights',
+            'type'    => 'view',
+            'columns' => [
+                'id'    => ['label' => 'ID',     'type' => 'number'],
+                'title' => ['label' => 'Title',  'type' => 'string'],
+            ],
+        ],
+
+        'vw_player_teams' => [
+            'label'   => 'Player Teams',
+            'type'    => 'view',
+            'columns' => [
+                'player_id'   => ['label' => 'Player ID',     'type' => 'number'],
+                'player_name' => ['label' => 'Player Name',   'type' => 'string'],
+                'player_number' => ['label' => 'Player Number',   'type' => 'string'],
+                'player_position' => ['label' => 'Player Position',   'type' => 'string'],
+                'team_count'  => ['label' => 'Team Count',    'type' => 'number'],
+                'team_names'  => ['label' => 'Team Names',    'type' => 'string'],
+            ],
+        ],
+
+        'vw_event_players' => [
+            'label'   => 'Event Players',
+            'type'    => 'view',
+            'columns' => [
+                'id'            => ['label' => 'ID',              'type' => 'number'],
+                'title'         => ['label' => 'Title',           'type' => 'string'],
+                'date'          => ['label' => 'Date',            'type' => 'datetime'],
+                'player_id'     => ['label' => 'Player ID',       'type' => 'number'],
+                'player_name'   => ['label' => 'Player Name',     'type' => 'string'],
+                'position_name' => ['label' => 'Position Name',   'type' => 'string'],
+                'player_number' => ['label' => 'Player Number',   'type' => 'string'],
+            ],
+        ],
+
 //        'vw_event_report' => [
 //            'label'   => 'Match Report',
 //            'type'    => 'view',

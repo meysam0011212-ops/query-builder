@@ -1,0 +1,11 @@
+DROP VIEW IF EXISTS vw_users;
+DROP VIEW IF EXISTS vw_player_teams;
+DROP VIEW IF EXISTS vw_personal_accounts;
+DROP VIEW IF EXISTS vw_personal_accounts2;
+DROP VIEW IF EXISTS vw_biz_accounts;
+DROP VIEW IF EXISTS vw_organization_teams;
+DROP VIEW IF EXISTS vw_events_without_highlights;
+DROP VIEW IF EXISTS vw_event_players;
+DROP VIEW IF EXISTS vw_competition_teams_players;
+DROP VIEW IF EXISTS vw_competition_teams;
+DROP VIEW IF EXISTS vw_competition_moments;

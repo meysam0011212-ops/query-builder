@@ -4,6 +4,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Name of databases are used
+    |--------------------------------------------------------------------------
+    */
+    'databases' => [
+        'sr_account' => env('QB_DB_SR_ACCOUNT', 'sr_account'),
+        'sr_operator' => env('QB_DB_SR_OPERATOR', 'sr_operator'),
+        'sports_stack' => env('QB_DB_SPORTS_STACK', 'sports_stack'),
+        'shop' => env('QB_DB_SHOP', 'shop'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Allowed Sources (Tables & Views)
     |--------------------------------------------------------------------------
     | Only these tables/views are accessible to users.

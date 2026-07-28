@@ -1,0 +1,282 @@
+-- View: vw_users
+-- Purpose: List of all users with their details, including username, name, email, and mobile number.
+-- Columns: id, uuid, identity, created_at, username, name, email, mobile_number
+-- Sources: sports_stack_stage
+CREATE OR REPLACE VIEW vw_users AS SELECT acs.id,
+       acs.uuid,
+       acs.identity,
+       acs.created_at,
+       COALESCE(
+           cu.username,
+           ou.username,
+           r.username
+       ) AS username,
+       COALESCE(
+           cu.name,
+           CONCAT(c.first_name, ' ', c.last_name),
+           ou.name,
+           p.full_name,
+           r.name
+       ) AS name,
+       COALESCE(
+           cu.email,
+           c.email,
+           ou.email,
+           p.email,
+           r.email
+       ) AS email,
+       COALESCE(
+           cu.mobile_number,
+           c.mobile_number,
+           ou.mobile_number,
+           r.mobile_number
+       ) AS mobile_number
+FROM sports_stack_stage.account_spaces acs
+         LEFT JOIN sports_stack_stage.club_users cu
+                   ON acs.authenticatable_type = 'App\\Domains\\Club\\Data\\Models\\ClubUser'
+                       AND acs.authenticatable_id = cu.id AND cu.deleted_at IS NULL
+         LEFT JOIN sports_stack_stage.coaches c ON acs.authenticatable_type = 'App\\Domains\\Coach\\Data\\Models\\Coach'
+    AND acs.authenticatable_id = c.id AND c.deleted_at IS NULL
+         LEFT JOIN sports_stack_stage.organizer_users ou
+                   ON acs.authenticatable_type = 'App\\Domains\\Organizer\\Models\\OrganizerUser'
+                       AND acs.authenticatable_id = ou.id AND ou.deleted_at IS NULL
+         LEFT JOIN sports_stack_stage.parents p
+                   ON acs.authenticatable_type = 'App\\Domains\\Parent\\Data\\Models\\ParentModel'
+                       AND acs.authenticatable_id = p.id AND p.deleted_at IS NULL
+         LEFT JOIN sports_stack_stage.referees r
+                   ON acs.authenticatable_type = 'App\\Domains\\Referee\\Data\\Models\\Referee'
+                       AND acs.authenticatable_id = r.id AND r.deleted_at IS NULL
+WHERE acs.deleted_at IS NULL;
+
+
+
+-- View: vw_player_teams
+-- Purpose: List of all players with their team names and the number of teams they belong to
+-- Columns: player_id, player_name, player_number, player_position, team_count, team_names
+-- Sources: sr_account_prod, sr_operator_prod
+CREATE OR REPLACE VIEW vw_player_teams AS SELECT
+  p.id AS player_id,
+  CONCAT(p.first_name, ' ',  p.last_name) AS player_name,
+  pt.number AS player_number,
+  ps.`name` AS player_position,
+  COUNT(t.id) AS team_count,
+  GROUP_CONCAT(t.name, ' ') as team_names
+FROM
+  sr_operator_prod.players p
+      INNER JOIN sr_operator_prod.player_team pt ON pt.player_id = p.id
+      INNER JOIN sr_operator_prod.teams t ON t.id = pt.team_id AND t.deleted_at IS NULL
+      LEFT JOIN sr_operator_prod.positions ps ON ps.id = pt.position_id
+WHERE p.deleted_at IS NULL
+GROUP BY p.id, player_name, player_number, player_position
+ORDER BY player_id DESC;
+
+
+
+-- View: vw_personal_accounts
+-- Purpose: List of all personal accounts with their details, including organization name, user details, assigned player, and account holder information.
+-- Columns: organization_name, id, full_name, email, phone, created_at, assigned_player, holder_full_name, holder_email, holder_phone
+-- Sources: sr_account, sr_operator
+CREATE OR REPLACE VIEW vw_personal_accounts AS SELECT
+   o.NAME AS organization_name,
+   u.id,
+   CONCAT( u.first_name, ' ', u.last_name ) AS full_name,
+   u.email,
+   u.phone,
+   u.created_at,
+   CONCAT( p.first_name, ' ', p.last_name ) AS assigned_player,
+   CONCAT( u2.first_name, ' ', u2.last_name )  AS holder_full_name,
+   u2.email AS holder_email,
+   u2.phone AS holder_phone
+FROM
+   sr_account_prod.users u
+       LEFT JOIN sr_account_prod.sr_organizations o ON o.id = u.organization_id
+       LEFT JOIN sr_account_prod.business_types bt ON bt.id = o.organization_type_id
+       LEFT JOIN sr_operator_prod.players p ON p.sr_account_user_id = u.id
+       LEFT JOIN sr_account_prod.organization_account_holders oah ON oah.holder_user_id = u.id AND oah.deleted_at IS NULL
+       LEFT JOIN sr_account_prod.users u2 ON u2.id = oah.owner_user_id
+WHERE
+   o.organization_type_id = 6
+ AND u.deleted_at IS NULL;
+
+
+
+-- View: vw_personal_accounts2
+-- Purpose: List of all personal accounts with aggregated holder information
+-- Columns: organization_name, id, full_name, email, phone, created_at, assigned_player, count_holders, holder_full_names, holder_emails
+-- Sources: sr_account, sr_operator
+CREATE OR REPLACE VIEW vw_personal_accounts2 AS SELECT
+     o.NAME AS organization_name,
+     u.id,
+     CONCAT( u.first_name, ' ', u.last_name ) AS full_name,
+     u.email,
+     u.phone,
+     u.created_at,
+     CONCAT( p.first_name, ' ', p.last_name ) AS assigned_player,
+     count(u2.id) AS count_holders,
+     GROUP_CONCAT(CONCAT( u2.first_name, ' ', u2.last_name ))  AS holder_full_names,
+     GROUP_CONCAT(u2.email) AS holder_emails
+ FROM
+     sr_account_prod.users u
+         LEFT JOIN sr_account_prod.sr_organizations o ON o.id = u.organization_id
+         LEFT JOIN sr_account_prod.business_types bt ON bt.id = o.organization_type_id
+         LEFT JOIN sr_operator_prod.players p ON p.sr_account_user_id = u.id
+         LEFT JOIN sr_account_prod.organization_account_holders oah ON oah.holder_user_id = u.id AND oah.deleted_at IS NULL
+         LEFT JOIN sr_account_prod.users u2 ON u2.id = oah.owner_user_id
+ WHERE
+     o.organization_type_id = 6
+   AND u.deleted_at IS NULL
+ GROUP BY u.id, email, u.phone, full_name, u.created_at, organization_name, assigned_player;
+
+
+
+-- View: vw_biz_accounts
+-- Purpose: List of all business accounts with their details and aggregated holder information.
+-- Columns: account_type, organization_name, id, full_name, email, phone, created_at, assigned_player
+-- Sources: sr_account, sr_operator
+CREATE OR REPLACE VIEW vw_biz_accounts AS SELECT
+    bt.name AS account_type,
+    o.name AS organization_name,
+    u.id,
+    CONCAT( u.first_name, ' ', u.last_name ) AS full_name,
+    u.email,
+    u.phone,
+    u.created_at,
+    CONCAT(p.first_name, ' ', p.last_name) AS assigned_player
+FROM sr_account_prod.users AS u
+         LEFT JOIN sr_account_prod.sr_organizations AS o
+                   ON o.id = u.organization_id
+         LEFT JOIN sr_account_prod.business_types AS bt
+                   ON bt.id = o.organization_type_id
+         LEFT JOIN sr_operator_prod.players AS p
+                   ON p.sr_account_user_id = u.id
+WHERE
+    o.organization_type_id <> 6
+  AND u.deleted_at IS NULL;
+
+
+
+-- View: vw_organization_teams
+-- Purpose: List of all organization and their teams with their details
+-- Columns: id, name, team_name, team_sex, age_group
+-- Sources: sr_operator
+CREATE OR REPLACE VIEW vw_organization_teams AS SELECT
+    o.id,
+    o.`name`,
+    t.name AS team_name,
+    t.sex AS team_sex,
+    ag.`name` AS age_group
+FROM
+    sr_operator.organizations o
+        INNER JOIN sr_operator.teams t ON t.organization_id = o.id AND t.deleted_at IS NULL
+        LEFT JOIN sr_operator.age_groups ag ON ag.id = t.age_group_id AND ag.deleted_at IS NULL
+WHERE o.deleted_at IS NULL;
+
+
+
+-- View: vw_events_without_highlights
+-- Purpose: List of all events that do not have any highlights associated with them
+-- Columns: id, title
+-- Sources: sr_operator
+CREATE OR REPLACE VIEW vw_events_without_highlights AS SELECT
+    e.id,
+    e.title
+FROM
+    `sr_operator_prod`.events e
+WHERE
+    e.deleted_at IS NULL
+  AND EXISTS (
+    SELECT 1
+    FROM `sr_operator_prod`.`event_sections` es
+    WHERE es.event_id = e.id
+      AND es.deleted_at IS NULL
+)
+  AND NOT EXISTS (
+    SELECT 1
+    FROM `sr_operator_prod`.`event_sections` es
+             JOIN `sr_operator_prod`.`highlights` h ON h.event_section_id = es.id
+             JOIN `sr_operator_prod`.`highlight_details` hd ON hd.highlight_id = h.id
+    WHERE es.event_id = e.id
+      AND es.deleted_at IS NULL
+      AND h.deleted_at IS NULL
+);
+
+
+
+-- View: vw_event_players
+-- Purpose: List of all events with their associated players
+-- Columns: id, title, date, player_id, player_name, position_name, player_number
+-- Sources: sr_operator
+CREATE OR REPLACE VIEW vw_event_players AS SELECT
+   e.id,
+   e.title,
+   e.`date`,
+   p.id AS player_id,
+   CONCAT(p.first_name, ' ', p.last_name) as player_name,
+   ps.`name` AS position_name,
+   ep.number AS player_number
+FROM
+   sr_operator_prod.`events` e
+       INNER JOIN sr_operator_prod.event_players ep ON ep.event_id = e.id
+       LEFT JOIN sr_operator_prod.players p ON p.id = ep.player_id AND p.deleted_at IS NULL
+       LEFT JOIN sr_operator_prod.positions ps ON ps.id = ep.position_id
+WHERE
+   e.deleted_at IS NULL
+ORDER BY e.id DESC;
+
+
+
+-- View: vw_competition_teams_players
+-- Purpose: List of all competition types with their associated teams and players
+-- Columns: id, name, team_id, team_name, player_first_name, player_last_name
+-- Sources: sr_operator
+CREATE OR REPLACE VIEW vw_competition_teams_players AS SELECT
+    ct.id,
+    ct.name,
+    ep.team_id,
+    t.name as team_name,
+    p.first_name as player_first_name,
+    p.last_name as player_last_name
+
+FROM
+    `sr_operator_prod`.competition_types ct
+        LEFT JOIN `sr_operator_prod`.`events` e ON e.competition_type_id = ct.id
+        INNER JOIN `sr_operator_prod`.`event_players` ep ON ep.event_id = e.id
+        LEFT JOIN `sr_operator_prod`.`teams` t ON t.id = ep.team_id
+        LEFT JOIN `sr_operator_prod`.`players` p ON p.id = ep.player_id
+WHERE
+    ct.deleted_at IS NULL AND e.deleted_at IS NULL
+GROUP BY ep.event_id, ep.team_id, ct.id, ct.name, team_name, player_first_name, player_last_name;
+
+
+
+-- View: vw_competition_teams
+-- Purpose: List of all competition types with their associated teams
+-- Columns: id, name, team_name
+-- Sources: sr_operator
+CREATE OR REPLACE VIEW vw_competition_teams AS SELECT
+    ct.id,
+    ct.NAME,
+    t.NAME AS team_name
+FROM
+    `sr_operator_prod`.`competition_types` ct
+        LEFT JOIN `sr_operator_prod`.`events` e ON e.competition_type_id = ct.id
+        AND e.deleted_at IS NULL LEFT JOIN `sr_operator_prod`.`teams` t ON t.id IN ( e.home_team_id, e.away_team_id )
+WHERE
+    ct.deleted_at IS NULL;
+
+
+
+-- View: vw_competition_moments
+-- Purpose: List of all competition types with the count of moments associated with them
+-- Columns: id, name, moments_count
+-- Sources: sr_operator
+CREATE OR REPLACE VIEW vw_competition_moments AS SELECT
+     ct.id,
+     ct.name,
+     count(h.id) as moments_count
+ FROM
+     `sr_operator_prod`.`competition_types` ct
+         LEFT JOIN `sr_operator_prod`.`events` e ON e.competition_type_id = ct.id AND e.deleted_at IS NULL
+         LEFT JOIN `sr_operator_prod`.`event_sections` es ON es.event_id = e.id AND es.deleted_at IS NULL
+         LEFT JOIN `sr_operator_prod`.`highlights` h ON h.event_section_id = es.id AND h.deleted_at IS NULL
+ GROUP BY 	ct.id, ct.NAME;

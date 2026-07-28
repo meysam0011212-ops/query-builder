@@ -127,6 +127,33 @@ return [
             ],
         ],
 
+        'vw_organization_teams' => [
+            'label'   => 'Organization Teams',
+            'type'    => 'view',
+            'columns' => [
+                'id'        => ['label' => 'ID',          'type' => 'number'],
+                'name'      => ['label' => 'Name',        'type' => 'string'],
+                'team_name' => ['label' => 'Team Name',   'type' => 'string'],
+                'team_sex'  => ['label' => 'Team Sex',    'type' => 'string'],
+                'age_group' => ['label' => 'Age Group',   'type' => 'string'],
+            ],
+        ],
+
+        'vw_users' => [
+            'label'   => 'SportStack Users',
+            'type'    => 'view',
+            'columns' => [
+                'created_at'    => ['label' => 'Created At',     'type' => 'datetime'],
+                'email'         => ['label' => 'Email',          'type' => 'string'],
+                'id'            => ['label' => 'ID',             'type' => 'number'],
+                'identity'      => ['label' => 'Identity',       'type' => 'string'],
+                'mobile_number' => ['label' => 'Mobile Number',  'type' => 'string'],
+                'name'          => ['label' => 'Name',           'type' => 'string'],
+                'username'      => ['label' => 'Username',       'type' => 'string'],
+                'uuid'          => ['label' => 'UUID',           'type' => 'string'],
+            ],
+        ],
+
 //        'vw_event_report' => [
 //            'label'   => 'Match Report',
 //            'type'    => 'view',

@@ -53,7 +53,7 @@ WHERE acs.deleted_at IS NULL;
 -- View: vw_player_teams
 -- Purpose: List of all players with their team names and the number of teams they belong to
 -- Columns: player_id, player_name, player_number, player_position, team_count, team_names
--- Sources: sr_account_prod, sr_operator_prod
+-- Sources: sr_account, sr_operator_prod
 CREATE OR REPLACE VIEW vw_player_teams AS SELECT
   p.id AS player_id,
   CONCAT(p.first_name, ' ',  p.last_name) AS player_name,
@@ -88,12 +88,12 @@ CREATE OR REPLACE VIEW vw_personal_accounts AS SELECT
    u2.email AS holder_email,
    u2.phone AS holder_phone
 FROM
-   sr_account_prod.users u
-       LEFT JOIN sr_account_prod.sr_organizations o ON o.id = u.organization_id
-       LEFT JOIN sr_account_prod.business_types bt ON bt.id = o.organization_type_id
+   sr_account.users u
+       LEFT JOIN sr_account.sr_organizations o ON o.id = u.organization_id
+       LEFT JOIN sr_account.business_types bt ON bt.id = o.organization_type_id
        LEFT JOIN sr_operator_prod.players p ON p.sr_account_user_id = u.id
-       LEFT JOIN sr_account_prod.organization_account_holders oah ON oah.holder_user_id = u.id AND oah.deleted_at IS NULL
-       LEFT JOIN sr_account_prod.users u2 ON u2.id = oah.owner_user_id
+       LEFT JOIN sr_account.organization_account_holders oah ON oah.holder_user_id = u.id AND oah.deleted_at IS NULL
+       LEFT JOIN sr_account.users u2 ON u2.id = oah.owner_user_id
 WHERE
    o.organization_type_id = 6
  AND u.deleted_at IS NULL;
@@ -116,12 +116,12 @@ CREATE OR REPLACE VIEW vw_personal_accounts2 AS SELECT
      GROUP_CONCAT(CONCAT( u2.first_name, ' ', u2.last_name ))  AS holder_full_names,
      GROUP_CONCAT(u2.email) AS holder_emails
  FROM
-     sr_account_prod.users u
-         LEFT JOIN sr_account_prod.sr_organizations o ON o.id = u.organization_id
-         LEFT JOIN sr_account_prod.business_types bt ON bt.id = o.organization_type_id
+     sr_account.users u
+         LEFT JOIN sr_account.sr_organizations o ON o.id = u.organization_id
+         LEFT JOIN sr_account.business_types bt ON bt.id = o.organization_type_id
          LEFT JOIN sr_operator_prod.players p ON p.sr_account_user_id = u.id
-         LEFT JOIN sr_account_prod.organization_account_holders oah ON oah.holder_user_id = u.id AND oah.deleted_at IS NULL
-         LEFT JOIN sr_account_prod.users u2 ON u2.id = oah.owner_user_id
+         LEFT JOIN sr_account.organization_account_holders oah ON oah.holder_user_id = u.id AND oah.deleted_at IS NULL
+         LEFT JOIN sr_account.users u2 ON u2.id = oah.owner_user_id
  WHERE
      o.organization_type_id = 6
    AND u.deleted_at IS NULL
@@ -142,10 +142,10 @@ CREATE OR REPLACE VIEW vw_biz_accounts AS SELECT
     u.phone,
     u.created_at,
     CONCAT(p.first_name, ' ', p.last_name) AS assigned_player
-FROM sr_account_prod.users AS u
-         LEFT JOIN sr_account_prod.sr_organizations AS o
+FROM sr_account.users AS u
+         LEFT JOIN sr_account.sr_organizations AS o
                    ON o.id = u.organization_id
-         LEFT JOIN sr_account_prod.business_types AS bt
+         LEFT JOIN sr_account.business_types AS bt
                    ON bt.id = o.organization_type_id
          LEFT JOIN sr_operator_prod.players AS p
                    ON p.sr_account_user_id = u.id
@@ -280,3 +280,27 @@ CREATE OR REPLACE VIEW vw_competition_moments AS SELECT
          LEFT JOIN `sr_operator_prod`.`event_sections` es ON es.event_id = e.id AND es.deleted_at IS NULL
          LEFT JOIN `sr_operator_prod`.`highlights` h ON h.event_section_id = es.id AND h.deleted_at IS NULL
  GROUP BY 	ct.id, ct.NAME;
+
+
+-- View: vw_invoices
+-- Purpose: List of all invoices
+-- Columns: id, status, amount, created_at, updated_at, is_cloned, currency_name, gateway, ref_id, label, vat_amount, email, full_name
+-- Sources: sr_mc_shop
+CREATE OR REPLACE VIEW vw_invoices AS SELECT
+  i.id,
+  i.`status`,
+  i.amount,
+  i.created_at,
+  i.updated_at,
+  i.is_cloned,
+  i.currency_name,
+  i.payment_gateway_name as gateway,
+  i.payment_reference_id as ref_id,
+  i.label,
+  i.vat_amount,
+  i.email,
+  i.full_name
+FROM
+  sr_mc_shop.invoices i
+WHERE deleted_at IS NULL AND payment_reference_id IS NOT NULL
+ORDER BY id DESC;

@@ -152,7 +152,7 @@ return [
         ],
 
         'vw_users' => [
-            'label'   => 'SportStack Users',
+            'label'   => 'SportsStack Users',
             'type'    => 'view',
             'columns' => [
                 'created_at'    => ['label' => 'Created At',     'type' => 'datetime'],
@@ -163,6 +163,26 @@ return [
                 'name'          => ['label' => 'Name',           'type' => 'string'],
                 'username'      => ['label' => 'Username',       'type' => 'string'],
                 'uuid'          => ['label' => 'UUID',           'type' => 'string'],
+            ],
+        ],
+
+        'vw_invoices' => [
+            'label'   => 'SportsStack Invoices',
+            'type'    => 'view',
+            'columns' => [
+                'amount'        => ['label' => 'Amount',          'type' => 'number'],
+                'created_at'    => ['label' => 'Created At',      'type' => 'datetime'],
+                'currency_name' => ['label' => 'Currency Name',   'type' => 'string'],
+                'email'         => ['label' => 'Email',           'type' => 'string'],
+                'full_name'     => ['label' => 'Full Name',       'type' => 'string'],
+                'gateway'       => ['label' => 'Gateway',         'type' => 'string'],
+                'id'            => ['label' => 'ID',              'type' => 'number'],
+                'is_cloned'     => ['label' => 'Is Cloned',       'type' => 'boolean'],
+                'label'         => ['label' => 'Label',           'type' => 'string'],
+                'ref_id'        => ['label' => 'Ref ID',          'type' => 'string'],
+                'status'        => ['label' => 'Status',          'type' => 'number'],
+                'updated_at'    => ['label' => 'Updated At',      'type' => 'datetime'],
+                'vat_amount'    => ['label' => 'VAT Amount',      'type' => 'number'],
             ],
         ],
 

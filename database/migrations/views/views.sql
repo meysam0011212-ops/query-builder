@@ -304,3 +304,100 @@ FROM
   sr_mc_shop.invoices i
 WHERE deleted_at IS NULL AND payment_reference_id IS NOT NULL
 ORDER BY id DESC;
+
+
+-- View: vw_invoices_with_services
+-- Purpose: List of all invoices with their associated services
+-- Columns: id, service_names, status, amount, created_at, updated_at, is_cloned, currency_name, gateway, ref_id, label, vat_amount, email, full_name
+-- Sources: sr_mc_shop
+CREATE OR REPLACE VIEW vw_invoices_with_services AS SELECT
+    i.id,
+    GROUP_CONCAT(s.`name` SEPARATOR ', ') AS service_names,
+    i.`status`,
+    i.amount,
+    i.created_at,
+    i.updated_at,
+    i.is_cloned,
+    i.currency_name,
+    i.payment_gateway_name as gateway,
+    i.payment_reference_id as ref_id,
+    i.label,
+    i.vat_amount,
+    i.email,
+    i.full_name
+FROM
+    sr_mc_shop.invoices i
+        LEFT JOIN sr_mc_shop.invoice_details id ON id.invoice_id = i.id AND id.deleted_at IS NULL
+        LEFT JOIN sr_mc_shop.invoice_detail_services ids ON ids.invoice_detail_id = id.id
+        LEFT JOIN sr_mc_shop.services s ON s.id = ids.service_id AND s.deleted_at IS NULL
+WHERE i.deleted_at IS NULL AND payment_reference_id IS NOT NULL
+GROUP BY
+    i.id, i.`status`,
+    i.amount,
+    i.created_at,
+    i.updated_at,
+    i.is_cloned,
+    i.currency_name,
+    i.payment_gateway_name,
+    i.payment_reference_id,
+    i.label,
+    i.vat_amount,
+    i.email,
+    i.full_name
+ORDER BY id DESC;
+
+
+
+-- View: vw_paid_invoices_with_events_without_highlights
+-- Purpose: List of all paid invoices with their associated events that have sections but no highlights with details
+-- Columns: invoice_id, invoice_uuid, fixture_id, fixture_uuid, event_id, event_title, service_names, status, amount, created_at, updated_at, is_cloned, currency_name, payment_gateway_name, payment_reference_id, label, vat_amount, email, full_name
+-- Sources: sr_mc_shop, sr_operator_prod
+CREATE OR REPLACE VIEW vw_paid_invoices_with_events_without_highlights AS SELECT
+  i.id              AS invoice_id,
+  i.uuid AS invoice_uuid,
+  idt.fixture_id,
+  f.uuid AS fixture_uuid,
+  e.id              AS event_id,
+  e.title           AS event_title,
+  GROUP_CONCAT(s.`name` SEPARATOR ', ') AS service_names,
+  i.`status`, i.amount, i.created_at, i.updated_at, i.is_cloned,
+  i.currency_name, i.payment_gateway_name, i.payment_reference_id,
+  i.label, i.vat_amount, i.email, i.full_name
+FROM shop.invoices i
+       JOIN shop.invoice_details idt
+            ON idt.invoice_id = i.id AND idt.deleted_at IS NULL
+       JOIN shop.invoice_detail_services ids
+            ON ids.invoice_detail_id = idt.id
+       LEFT JOIN shop.services s
+                 ON s.id = ids.service_id AND s.deleted_at IS NULL
+       LEFT JOIN shop.fixtures f
+                 ON f.id = idt.fixture_id
+-- fixture_id  ->  event_id  (via model_sources on the sr_operator_prod gateway)
+       JOIN shop.model_sources ms
+            ON ms.gateway_app_id  = '3c4b4488-2e0a-4a6e-a839-36d5b3902927'
+                AND ms.sourceable_type = 'App\\Models\\Fixture'
+                AND ms.sourceable_id   = idt.fixture_id
+       JOIN sr_operator_prod.events e
+            ON e.id = ms.app_source_id AND e.deleted_at IS NULL
+WHERE i.deleted_at IS NULL
+AND i.payment_reference_id IS NOT NULL
+AND i.payment_reference_id LIKE 'PAY%'
+
+-- event has sections but no highlight with details
+AND EXISTS (
+  SELECT 1 FROM sr_operator_prod.event_sections es
+  WHERE es.event_id = e.id AND es.deleted_at IS NULL
+)
+AND NOT EXISTS (
+  SELECT 1 FROM sr_operator_prod.event_sections es
+                    JOIN sr_operator_prod.highlights h  ON h.event_section_id = es.id
+                    JOIN sr_operator_prod.highlight_details hd ON hd.highlight_id = h.id
+  WHERE es.event_id = e.id
+    AND es.deleted_at IS NULL
+    AND h.deleted_at  IS NULL
+)
+GROUP BY i.id, idt.fixture_id, e.id, e.title,
+       i.`status`, i.amount, i.created_at, i.updated_at, i.is_cloned,
+       i.currency_name, i.payment_gateway_name, i.payment_reference_id,
+       i.label, i.vat_amount, i.email, i.full_name
+ORDER BY i.id DESC;

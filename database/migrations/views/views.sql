@@ -428,3 +428,69 @@ GROUP BY i.id, idt.fixture_id, e.id, e.title,
        i.currency_name, i.payment_gateway_name, i.payment_reference_id,
        i.label, i.vat_amount, i.email, i.full_name
 ORDER BY i.id DESC;
+
+
+
+-- View: vw_invoices_with_events_without_highlights_for_specific_events
+-- Purpose: List of all invoices with their associated events that have sections but no highlights with details, filtered for specific events
+-- Columns: invoice_id, invoice_uuid, fixture_id, fixture_uuid, event_id, event_title, service_names, status, amount, created_at, updated_at, is_cloned, currency_name, payment_gateway_name, payment_reference_id, label, vat_amount, email, full_name
+-- Sources: sr_mc_shop, sr_operator_prod
+CREATE OR REPLACE VIEW vw_invoices_with_events_without_highlights_for_specific_events AS SELECT
+  i.id AS invoice_id,
+  i.uuid AS invoice_uuid,
+  idt.fixture_id,
+  f.uuid AS fixture_uuid,
+  e.id AS event_id,
+  e.title AS event_title,
+  GROUP_CONCAT( s.`name` SEPARATOR ', ' ) AS service_names,
+  i.`status`,
+  i.amount,
+  i.created_at,
+  i.updated_at,
+  i.is_cloned,
+  i.currency_name,
+  i.payment_gateway_name,
+  i.payment_reference_id,
+  i.label,
+  i.vat_amount,
+  i.email,
+  i.full_name
+FROM
+  shop.invoices i
+    JOIN shop.invoice_details idt ON idt.invoice_id = i.id
+      AND idt.deleted_at IS NULL
+    JOIN shop.invoice_detail_services ids ON ids.invoice_detail_id = idt.id
+    LEFT JOIN shop.services s ON s.id = ids.service_id
+      AND s.deleted_at IS NULL LEFT JOIN shop.fixtures f ON f.id = idt.fixture_id
+    JOIN shop.model_sources ms ON ms.gateway_app_id = '3c4b4488-2e0a-4a6e-a839-36d5b3902927'
+      AND ms.sourceable_type = 'App\\Models\\Fixture'
+      AND ms.sourceable_id = idt.fixture_id
+    JOIN sr_operator_prod.events e ON e.id = ms.app_source_id
+      AND e.deleted_at IS NULL JOIN sr_operator_prod.event_sections es ON es.event_id = e.id
+      AND es.deleted_at IS NULL
+WHERE
+  i.deleted_at IS NULL
+AND i.payment_reference_id IS NOT NULL
+AND i.payment_reference_id LIKE 'PAY%'
+AND video_url NOT LIKE 'https://cdn-prod.smartrunners.ai%'
+AND video_url NOT LIKE 'https://content-us-1.you.pixellot.tv%'
+AND video_url NOT LIKE 'https://d24ual8ei6p7z.cloudfront.net%'
+GROUP BY
+  i.id,
+  idt.fixture_id,
+  e.id,
+  e.title,
+  i.`status`,
+  i.amount,
+  i.created_at,
+  i.updated_at,
+  i.is_cloned,
+  i.currency_name,
+  i.payment_gateway_name,
+  i.payment_reference_id,
+  i.label,
+  i.vat_amount,
+  i.email,
+  i.full_name
+ORDER BY
+  i.id DESC;

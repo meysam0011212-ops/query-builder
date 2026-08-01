@@ -242,6 +242,32 @@ return [
             ],
         ],
 
+        'vw_invoices_with_events_without_highlights_for_specific_events' => [
+            'label'   => 'Invoices with Events Without Highlights for Specific Events',
+            'type'    => 'view',
+            'columns' => [
+                'invoice_id'            => ['label' => 'Invoice ID',              'type' => 'number'],
+                'invoice_uuid'          => ['label' => 'Invoice UUID',            'type' => 'string'],
+                'fixture_id'            => ['label' => 'Fixture ID',              'type' => 'number'],
+                'fixture_uuid'          => ['label' => 'Fixture UUID',            'type' => 'string'],
+                'event_id'              => ['label' => 'Event ID',                'type' => 'number'],
+                'event_title'           => ['label' => 'Event Title',             'type' => 'string'],
+                'service_names'         => ['label' => 'Service Names',           'type' => 'string'],
+                'status'                => ['label' => 'Status',                  'type' => 'number'],
+                'amount'                => ['label' => 'Amount',                  'type' => 'number'],
+                'created_at'            => ['label' => 'Created At',              'type' => 'datetime'],
+                'updated_at'            => ['label' => 'Updated At',              'type' => 'datetime'],
+                'is_cloned'             => ['label' => 'Is Cloned',               'type' => 'boolean'],
+                'currency_name'         => ['label' => 'Currency Name',           'type' => 'string'],
+                'payment_gateway_name'  => ['label' => 'Payment Gateway Name',    'type' => 'string'],
+                'payment_reference_id'  => ['label' => 'Payment Reference ID',    'type' => 'string'],
+                'label'                 => ['label' => 'Label',                   'type' => 'string'],
+                'vat_amount'            => ['label' => 'VAT Amount',              'type' => 'number'],
+                'email'                 => ['label' => 'Email',                   'type' => 'string'],
+                'full_name'             => ['label' => 'Full Name',               'type' => 'string'],
+            ],
+        ],
+
 //        'vw_event_report' => [
 //            'label'   => 'Match Report',
 //            'type'    => 'view',

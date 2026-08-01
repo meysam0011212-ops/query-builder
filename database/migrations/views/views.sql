@@ -202,6 +202,33 @@ WHERE
 
 
 
+-- View: vw_events_without_sections_and_highlights
+-- Purpose: List of all events that do not have any sections or highlights associated with them
+-- Columns: id, title
+-- Sources: sr_operator
+CREATE OR REPLACE VIEW vw_events_without_sections_and_highlights AS SELECT
+   e.id,
+   e.title
+FROM
+   `sr_operator_prod`.events e
+WHERE
+   e.deleted_at IS NULL
+ AND NOT EXISTS (
+   SELECT 1
+   FROM `sr_operator_prod`.`event_sections` es
+   WHERE es.event_id = e.id
+     AND es.deleted_at IS NULL
+)
+ AND NOT EXISTS (
+   SELECT 1
+   FROM `sr_operator_prod`.`event_sections` es
+            JOIN `sr_operator_prod`.`highlights` h ON h.event_section_id = es.id
+            JOIN `sr_operator_prod`.`highlight_details` hd ON hd.highlight_id = h.id
+   WHERE es.event_id = e.id
+     AND es.deleted_at IS NULL
+     AND h.deleted_at IS NULL
+);
+
 -- View: vw_event_players
 -- Purpose: List of all events with their associated players
 -- Columns: id, title, date, player_id, player_name, position_name, player_number

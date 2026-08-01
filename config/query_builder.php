@@ -112,6 +112,15 @@ return [
             ],
         ],
 
+        'vw_events_without_sections_and_highlights' => [
+            'label'   => 'Events Without Sections and Highlights',
+            'type'    => 'view',
+            'columns' => [
+                'id'    => ['label' => 'ID',     'type' => 'number'],
+                'title' => ['label' => 'Title',  'type' => 'string'],
+            ],
+        ],
+
         'vw_player_teams' => [
             'label'   => 'Player Teams',
             'type'    => 'view',

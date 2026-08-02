@@ -175,6 +175,19 @@ return [
             ],
         ],
 
+        'vw_teams_with_clubs' => [
+            'label'   => 'SportsStack Teams with their clubs',
+            'type'    => 'view',
+            'columns' => [
+                'id'                 => ['label' => 'ID',                   'type' => 'number'],
+                'name'               => ['label' => 'Name',                 'type' => 'string'],
+                'club_name'          => ['label' => 'Club Name',            'type' => 'string'],
+                'age_group_name'     => ['label' => 'Age Group Name',       'type' => 'string'],
+                'gender_name'        => ['label' => 'Gender Name',          'type' => 'string'],
+                'organization_names' => ['label' => 'Organization Names',   'type' => 'string'],
+            ],
+        ],
+
         'vw_invoices' => [
             'label'   => 'SportsStack Invoices',
             'type'    => 'view',
@@ -242,29 +255,43 @@ return [
             ],
         ],
 
-        'vw_invoices_with_events_without_highlights_for_specific_events' => [
-            'label'   => 'Invoices with Events Without Highlights for Specific Events',
+        'vw_invoices_with_events_with_invalid_section_links' => [
+            'label'   => 'Invoices with Events Without Highlights and Invalid Section Links',
             'type'    => 'view',
             'columns' => [
-                'invoice_id'            => ['label' => 'Invoice ID',              'type' => 'number'],
-                'invoice_uuid'          => ['label' => 'Invoice UUID',            'type' => 'string'],
-                'fixture_id'            => ['label' => 'Fixture ID',              'type' => 'number'],
-                'fixture_uuid'          => ['label' => 'Fixture UUID',            'type' => 'string'],
-                'event_id'              => ['label' => 'Event ID',                'type' => 'number'],
-                'event_title'           => ['label' => 'Event Title',             'type' => 'string'],
-                'service_names'         => ['label' => 'Service Names',           'type' => 'string'],
-                'status'                => ['label' => 'Status',                  'type' => 'number'],
                 'amount'                => ['label' => 'Amount',                  'type' => 'number'],
                 'created_at'            => ['label' => 'Created At',              'type' => 'datetime'],
-                'updated_at'            => ['label' => 'Updated At',              'type' => 'datetime'],
-                'is_cloned'             => ['label' => 'Is Cloned',               'type' => 'boolean'],
                 'currency_name'         => ['label' => 'Currency Name',           'type' => 'string'],
+                'email'                 => ['label' => 'Email',                   'type' => 'string'],
+                'event_id'              => ['label' => 'Event ID',                'type' => 'number'],
+                'event_section_type'    => ['label' => 'Event Section Type',      'type' => 'string'],
+                'event_title'           => ['label' => 'Event Title',             'type' => 'string'],
+                'fixture_id'            => ['label' => 'Fixture ID',              'type' => 'number'],
+                'fixture_uuid'          => ['label' => 'Fixture UUID',            'type' => 'string'],
+                'full_name'             => ['label' => 'Full Name',               'type' => 'string'],
+                'invoice_id'            => ['label' => 'Invoice ID',              'type' => 'number'],
+                'invoice_uuid'          => ['label' => 'Invoice UUID',            'type' => 'string'],
+                'is_cloned'             => ['label' => 'Is Cloned',               'type' => 'boolean'],
+                'label'                 => ['label' => 'Label',                   'type' => 'string'],
                 'payment_gateway_name'  => ['label' => 'Payment Gateway Name',    'type' => 'string'],
                 'payment_reference_id'  => ['label' => 'Payment Reference ID',    'type' => 'string'],
-                'label'                 => ['label' => 'Label',                   'type' => 'string'],
+                'service_names'         => ['label' => 'Service Names',           'type' => 'string'],
+                'status'                => ['label' => 'Status',                  'type' => 'number'],
+                'updated_at'            => ['label' => 'Updated At',              'type' => 'datetime'],
                 'vat_amount'            => ['label' => 'VAT Amount',              'type' => 'number'],
-                'email'                 => ['label' => 'Email',                   'type' => 'string'],
-                'full_name'             => ['label' => 'Full Name',               'type' => 'string'],
+                'video_url'             => ['label' => 'Video URL',               'type' => 'string'],
+            ],
+        ],
+
+        'vw_events_with_invalid_section_links' => [
+            'label'   => 'Events with Invalid Section Links',
+            'type'    => 'view',
+            'columns' => [
+                'event_id'            => ['label' => 'Event ID',              'type' => 'number'],
+                'event_section_id'    => ['label' => 'Event Section ID',      'type' => 'number'],
+                'event_section_type'  => ['label' => 'Event Section Type',    'type' => 'string'],
+                'title'               => ['label' => 'Title',                 'type' => 'string'],
+                'video_url'           => ['label' => 'Video URL',             'type' => 'string'],
             ],
         ],
 

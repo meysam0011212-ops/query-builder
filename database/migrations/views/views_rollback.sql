@@ -12,3 +12,4 @@ DROP VIEW IF EXISTS vw_competition_teams;
 DROP VIEW IF EXISTS vw_competition_moments;
 DROP VIEW IF EXISTS vw_paid_invoices_with_events_without_highlights;
 DROP VIEW IF EXISTS vw_invoices_with_events_without_highlights_for_specific_events;
+DROP VIEW IF EXISTS vw_events_with_invalid_section_links;

@@ -431,17 +431,19 @@ ORDER BY i.id DESC;
 
 
 
--- View: vw_invoices_with_events_without_highlights_for_specific_events
+-- View: vw_invoices_with_events_without_highlights_and_invalid_section_links
 -- Purpose: List of all invoices with their associated events that have sections but no highlights with details, filtered for specific events
--- Columns: invoice_id, invoice_uuid, fixture_id, fixture_uuid, event_id, event_title, service_names, status, amount, created_at, updated_at, is_cloned, currency_name, payment_gateway_name, payment_reference_id, label, vat_amount, email, full_name
+-- Columns: invoice_id, invoice_uuid, fixture_id, fixture_uuid, event_id, event_title, event_section_type, video_url, service_names, status, amount, created_at, updated_at, is_cloned, currency_name, payment_gateway_name, payment_reference_id, label, vat_amount, email, full_name
 -- Sources: sr_mc_shop, sr_operator_prod
-CREATE OR REPLACE VIEW vw_invoices_with_events_without_highlights_for_specific_events AS SELECT
+CREATE OR REPLACE VIEW vw_invoices_with_events_without_highlights_and_invalid_section_links AS SELECT
   i.id AS invoice_id,
   i.uuid AS invoice_uuid,
   idt.fixture_id,
   f.uuid AS fixture_uuid,
   e.id AS event_id,
   e.title AS event_title,
+  st.name AS event_section_type,
+  es.video_url,
   GROUP_CONCAT( s.`name` SEPARATOR ', ' ) AS service_names,
   i.`status`,
   i.amount,
@@ -457,29 +459,34 @@ CREATE OR REPLACE VIEW vw_invoices_with_events_without_highlights_for_specific_e
   i.full_name
 FROM
   shop.invoices i
-    JOIN shop.invoice_details idt ON idt.invoice_id = i.id
-      AND idt.deleted_at IS NULL
-    JOIN shop.invoice_detail_services ids ON ids.invoice_detail_id = idt.id
-    LEFT JOIN shop.services s ON s.id = ids.service_id
-      AND s.deleted_at IS NULL LEFT JOIN shop.fixtures f ON f.id = idt.fixture_id
-    JOIN shop.model_sources ms ON ms.gateway_app_id = '3c4b4488-2e0a-4a6e-a839-36d5b3902927'
+      JOIN shop.invoice_details idt ON idt.invoice_id = i.id
+      AND idt.deleted_at
+                                           IS NULL JOIN shop.invoice_detail_services ids ON ids.invoice_detail_id = idt.id
+      LEFT JOIN shop.services s ON s.id = ids.service_id
+      AND s.deleted_at
+                                       IS NULL LEFT JOIN shop.fixtures f ON f.id = idt.fixture_id -- fixture_id  ->  event_id  (via model_sources on the sr_operator_prod gateway)
+      JOIN shop.model_sources ms ON ms.gateway_app_id = '3c4b4488-2e0a-4a6e-a839-36d5b3902927'
       AND ms.sourceable_type = 'App\\Models\\Fixture'
       AND ms.sourceable_id = idt.fixture_id
-    JOIN sr_operator_prod.events e ON e.id = ms.app_source_id
-      AND e.deleted_at IS NULL JOIN sr_operator_prod.event_sections es ON es.event_id = e.id
+      JOIN sr_operator_prod.events e ON e.id = ms.app_source_id
+      AND e.deleted_at IS NULL
+      JOIN sr_operator_prod.event_sections es ON es.event_id = e.id
       AND es.deleted_at IS NULL
+      JOIN sr_operator_prod.section_types st ON st.id = es.section_type_id
 WHERE
   i.deleted_at IS NULL
 AND i.payment_reference_id IS NOT NULL
 AND i.payment_reference_id LIKE 'PAY%'
-AND video_url NOT LIKE 'https://cdn-prod.smartrunners.ai%'
-AND video_url NOT LIKE 'https://content-us-1.you.pixellot.tv%'
-AND video_url NOT LIKE 'https://d24ual8ei6p7z.cloudfront.net%'
+AND es.video_url NOT LIKE 'https://cdn-prod.smartrunners.ai%'
+AND es.video_url NOT LIKE 'https://content-us-1.you.pixellot.tv%'
+AND es.video_url NOT LIKE 'https://d24ual8ei6p7z.cloudfront.net%'
 GROUP BY
   i.id,
   idt.fixture_id,
   e.id,
   e.title,
+  st.`name`,
+  es.video_url,
   i.`status`,
   i.amount,
   i.created_at,
@@ -494,3 +501,26 @@ GROUP BY
   i.full_name
 ORDER BY
   i.id DESC;
+
+
+
+-- View: vw_events_with_invalid_section_links
+-- Purpose: List of all events that have sections with invalid links
+-- Columns: id, title, section_id, section_title, section_link
+-- Sources: sr_operator_prod
+CREATE OR REPLACE VIEW vw_events_with_invalid_section_links AS SELECT
+   es.event_id,
+   e.title,
+   es.id AS event_section_id,
+   st.name AS event_section_type,
+   es.video_url
+FROM
+   sr_operator_prod.`events` e
+       LEFT JOIN sr_operator_prod.event_sections es ON es.event_id = e.id AND es.deleted_at IS NULL
+       LEFT JOIN sr_operator_prod.section_types st ON st.id = es.section_type_id
+WHERE
+   e.deleted_at IS NULL
+ AND video_url NOT LIKE 'https://cdn-prod.smartrunners.ai%'
+ AND video_url NOT LIKE 'https://content-us-1.you.pixellot.tv%'
+ AND video_url NOT LIKE 'https://d24ual8ei6p7z.cloudfront.net%';
+ORDER BY e.id DESC

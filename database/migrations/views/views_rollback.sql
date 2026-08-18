@@ -13,3 +13,6 @@ DROP VIEW IF EXISTS vw_competition_moments;
 DROP VIEW IF EXISTS vw_paid_invoices_with_events_without_highlights;
 DROP VIEW IF EXISTS vw_invoices_with_events_without_highlights_for_specific_events;
 DROP VIEW IF EXISTS vw_events_with_invalid_section_links;
+DROP VIEW IF EXISTS vw_sportstack_players_with_team_org_competition;
+DROP VIEW IF EXISTS vw_sportstack_competition_fixtures_with_sr_account_users;
+DROP VIEW IF EXISTS vw_sportstack_competition_fixtures_with_sr_account_users_aggr;
